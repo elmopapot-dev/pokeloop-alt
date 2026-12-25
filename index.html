@@ -56,6 +56,9 @@ input.inp:focus{border-color:var(--ac)}
 .pk.sh{filter:drop-shadow(0 0 6px #5ff)}
 .pk.dm{filter:hue-rotate(300deg) saturate(3) brightness(.55) contrast(1.4) drop-shadow(0 0 8px #e22)}
 .pk.mg{filter:saturate(1.6) brightness(1.15) drop-shadow(0 0 8px #f6a)}
+.pk.smg{filter:hue-rotate(175deg) saturate(2.1) brightness(1.25) drop-shadow(0 0 10px #5ff)}
+.pk.sdm{filter:hue-rotate(245deg) saturate(3.2) brightness(.78) contrast(1.35) drop-shadow(0 0 10px #c084fc)}
+.pk.smd{filter:hue-rotate(290deg) saturate(3.5) brightness(1.1) contrast(1.45) drop-shadow(0 0 12px #ff55ff)}
 .panel{position:relative;display:flex;flex-direction:column;gap:10px;width:min(720px,100%);background:#0d0f1ccc;border:2px solid #ffcb3d55;border-radius:18px;padding:18px;align-items:center}
 .close-x{position:absolute;top:12px;right:12px;min-width:38px;min-height:38px;padding:0;border-radius:999px;border-color:#f66;background:#260d14;color:#ffd6d6;font-size:14px;box-shadow:none}
 .prog-wrap{width:100%;height:20px;background:#111626;border:2px solid #e879f9;border-radius:999px;overflow:hidden;position:relative}
@@ -177,8 +180,8 @@ const ITEMS={
 };
 const ITEM_KEYS=Object.keys(ITEMS).filter(k=>!ITEMS[k].cap);
 
-const RAR=['Common','Uncommon','Rare','Epic','Legendary','Mega','Shiny','Demonic'];
-const RC=['#bbb','#5d5','#5af','#c6f','#fb3','#f6a','#5ff','#e33'];
+const RAR=['Common','Uncommon','Rare','Epic','Legendary','Mega','Shiny','Demonic','Shiny Mega','Shiny Demonic','Shiny Mega Demonic'];
+const RC=['#bbb','#5d5','#5af','#c6f','#fb3','#f6a','#5ff','#e33','#7ef','#d8b4fe','#ff77ff'];
 
 // --- MOVES ---
 const MV={
@@ -290,11 +293,37 @@ for(let id=1;id<=1025;id++){
 MEGA_DATA.forEach(([id,nm,sid])=>{const startMv=id===150?'psyshock':MVK[id%4];PARTNERS.push({id,sid,n:'Mega '+nm,m:startMv,r:5,g:getGen(id),f:1})});
 for(let id=1;id<=1025;id++){PARTNERS.push({id,sid:id,n:'Shiny '+NAMES[id-1],m:SMVK[id%4],r:6,g:getGen(id),f:3})}
 for(let id=1;id<=1025;id++){PARTNERS.push({id,sid:id,n:'Demonic '+NAMES[id-1],m:id===150?'psyshock':MVK[id%4],r:7,g:getGen(id),f:2})}
+MEGA_DATA.forEach(([id,nm,sid])=>{const startMv=id===150?'psyshock':SMVK[id%4];PARTNERS.push({id,sid,n:'Shiny Mega '+nm,m:startMv,r:8,g:getGen(id),f:4})});
+for(let id=1;id<=1025;id++){PARTNERS.push({id,sid:id,n:'Shiny Demonic '+NAMES[id-1],m:SMVK[id%4],r:9,g:getGen(id),f:5})}
+MEGA_DATA.forEach(([id,nm,sid])=>{const startMv=id===150?'psyshock':SMVK[id%4];PARTNERS.push({id,sid,n:'Shiny Mega Demonic '+nm,m:startMv,r:10,g:getGen(id),f:6})});
+
+const formClass=f=>f===3?'sh':f===2?'dm':f===1?'mg':f===4?'smg':f===5?'sdm':f===6?'smd':'';
+const formIsShiny=f=>f===3||f===4||f===5||f===6;
+const formIsMega=f=>f===1||f===4||f===6;
+const formIsDemon=f=>f===2||f===5||f===6;
+const formDmgMul=f=>[1,1.9,2.8,1.7,3.2,4.2,5.5][f]||1;
+const formCanvasFilter=f=>f===2?'hue-rotate(300deg) saturate(3) brightness(.6) contrast(1.4)':f===1?'saturate(1.6) brightness(1.15)':f===4?'hue-rotate(175deg) saturate(2.1) brightness(1.25)':f===5?'hue-rotate(245deg) saturate(3.2) brightness(.78) contrast(1.35)':f===6?'hue-rotate(290deg) saturate(3.5) brightness(1.1) contrast(1.45)':'none';
+
+function refreshPartnerNames(){
+  let off=0;
+  for(let i=0;i<1025;i++)PARTNERS[off+i].n=NAMES[i];
+  off+=1025;
+  MEGA_DATA.forEach(([id,nm],i)=>{PARTNERS[off+i].n='Mega '+nm});
+  off+=MEGA_DATA.length;
+  for(let i=0;i<1025;i++)PARTNERS[off+i].n='Shiny '+NAMES[i];
+  off+=1025;
+  for(let i=0;i<1025;i++)PARTNERS[off+i].n='Demonic '+NAMES[i];
+  off+=1025;
+  MEGA_DATA.forEach(([id,nm],i)=>{PARTNERS[off+i].n='Shiny Mega '+nm});
+  off+=MEGA_DATA.length;
+  for(let i=0;i<1025;i++)PARTNERS[off+i].n='Shiny Demonic '+NAMES[i];
+  off+=1025;
+  MEGA_DATA.forEach(([id,nm],i)=>{PARTNERS[off+i].n='Shiny Mega Demonic '+nm});
+}
 
 fetch('https://pokeapi.co/api/v2/pokemon?limit=1025').then(r=>r.json()).then(d=>{
-  d.results.forEach((p,i)=>{const nm=p.name.charAt(0).toUpperCase()+p.name.slice(1).replace(/-/g,' ');NAMES[i]=nm;PARTNERS[i].n=nm});
-  const megaOffset=1025+MEGA_DATA.length;
-  for(let i=0;i<1025;i++){PARTNERS[megaOffset+i].n='Shiny '+NAMES[i];PARTNERS[megaOffset+1025+i].n='Demonic '+NAMES[i]}
+  d.results.forEach((p,i)=>{NAMES[i]=p.name.charAt(0).toUpperCase()+p.name.slice(1).replace(/-/g,' ')});
+  refreshPartnerNames();
   if(state==='menu')menu();
 }).catch(()=>{});
 
@@ -314,6 +343,7 @@ const defaultSave=()=>({
   autoUnlockedByReg:{1:false}
 });
 let currentUser=null,isAdmin=false,S=defaultSave();
+let pickFilterForm='all',pickFilterGen=0,pickQuery='',adminPickAny=true;
 
 function pUp(i){if(!S.upByPartner)S.upByPartner={};const u=S.upByPartner[i]||(S.upByPartner[i]={hp:0,dm:0,sp:0,xp:0,slots:0});if(typeof u.slots!=='number')u.slots=0;return u}
 function pIV(i){if(!S.ivByPartner)S.ivByPartner={};return S.ivByPartner[i]||(S.ivByPartner[i]={hp:(Math.random()*32)|0,atk:(Math.random()*32)|0,spe:(Math.random()*32)|0})}
@@ -575,14 +605,17 @@ function pullOne(gen){
   S.gachaPulls=(S.gachaPulls||0)+1;
   const roll=Math.random();let pool,ra,tag='';
   const byGen=f=>PARTNERS.map((p,i)=>i).filter(i=>PARTNERS[i].f===f&&PARTNERS[i].g===gen);
-  const megaPool=byGen(1);
-  if(roll<1/200000&&byGen(2).length){ra=7;pool=byGen(2);tag='🔥 1/200,000 DEMONIC!'}
+  const megaPool=byGen(1),smgPool=byGen(4),sdmPool=byGen(5),smdPool=byGen(6);
+  if(roll<1/2000000&&smdPool.length){ra=10;pool=smdPool;tag='👑 SHINY MEGA DEMONIC!'}
+  else if(roll<1/500000&&sdmPool.length){ra=9;pool=sdmPool;tag='💜 SHINY DEMONIC!'}
+  else if(roll<1/200000&&byGen(2).length){ra=7;pool=byGen(2);tag='🔥 1/200,000 DEMONIC!'}
+  else if(roll<1/200000+1/4096&&smgPool.length){ra=8;pool=smgPool;tag='💎 SHINY MEGA!'}
   else if(roll<1/200000+1/128&&byGen(3).length){ra=6;pool=byGen(3);tag='✨ SHINY!'}
   else if(roll<1/200000+1/128+0.015&&megaPool.length){ra=5;pool=megaPool;tag='✴️ MEGA!'}
   else{const r2=Math.random()*100;ra=r2<55?0:r2<80?1:r2<92?2:r2<98?3:4;pool=PARTNERS.map((p,i)=>i).filter(i=>PARTNERS[i].f===0&&PARTNERS[i].g===gen&&PARTNERS[i].r===ra);if(!pool.length)pool=byGen(0)}
   if(!pool.length)pool=PARTNERS.map((p,i)=>i).filter(i=>PARTNERS[i].f===0);
   const idx=pool[(Math.random()*pool.length)|0],p=PARTNERS[idx];
-  if(!S.own[idx]){S.own[idx]=1;pIV(idx);tag=tag||'NEW!'}else{const rf=[10,20,40,80,150,250,500,5000][ra];S.coins+=rf;tag='dupe +'+rf}
+  if(!S.own[idx]){S.own[idx]=1;pIV(idx);tag=tag||'NEW!'}else{const rf=[10,20,40,80,150,250,500,5000,7500,10000,25000][ra]||100;S.coins+=rf;tag='dupe +'+rf}
   S.passXP+=15;
   return `<div style="color:${RC[ra]}">[G${gen} ${RG[gen-1]}] #${p.id} ${p.n} — ${tag}</div>`;
 }
@@ -647,7 +680,7 @@ function openAdminPanel(){
 function title(){
   state='menu';ov.className='title';syncAdminTopButton();
   const garland=`<div class="lights">${'<i></i>'.repeat(18)}</div>`;
-  ov.innerHTML=garland+`<div class="logo">PokéLoop</div><div class="sub">1025 EDITION</div><div>All 1,025 Pokémon · Megas · Shinies · 2/3-Item Charms · 400-Pull Pity</div><button class="go" id="ps">Press to start</button>`;
+  ov.innerHTML=garland+`<div class="logo">PokéLoop</div><div class="sub">1025 EDITION</div><div>All 1,025 Pokémon · Megas · Shinies · Shiny Megas & Demonics</div><button class="go" id="ps">Press to start</button>`;
   q('ps').onclick=()=>authScreen('login');
 }
 
@@ -684,6 +717,46 @@ function menu(sc){
   if(!currentUser)return authScreen('login');
   state='menu';ov.className='title';syncAdminTopButton();
   if(sc==='titan_lock')return titanLockModal();
+  if(sc==='pick'){
+    const formTabs=[
+      ['all','All'],['base','Base'],['mega','Mega'],['shiny','Shiny'],['demon','Demonic'],
+      ['smega','Shiny Mega'],['sdemon','Shiny Demonic'],['smdemon','Shiny Mega Demonic']
+    ];
+    const fMap={base:0,mega:1,shiny:3,demon:2,smega:4,sdemon:5,smdemon:6};
+    const qLower=pickQuery.trim().toLowerCase();
+    const filtered=PARTNERS.map((p,i)=>({p,i})).filter(({p,i})=>{
+      if(pickFilterForm!=='all'&&p.f!==fMap[pickFilterForm])return false;
+      if(pickFilterGen&&p.g!==pickFilterGen)return false;
+      if(qLower&&!p.n.toLowerCase().includes(qLower)&&String(p.id)!==qLower)return false;
+      if(!(isAdmin&&adminPickAny)&&!S.own[i])return false;
+      return true;
+    }).slice(0,120);
+    ov.innerHTML=`<h1>Choose Partner</h1>
+    <div class="row" style="width:min(760px,100%)">
+      <input class="inp" id="pk_q" placeholder="Search name or #ID..." value="${pickQuery.replace(/"/g,'&quot;')}" style="max-width:260px">
+      ${isAdmin?`<button id="pk_any" style="border-color:${adminPickAny?'#ffcb3d':'#667'}">${adminPickAny?'Admin: Any Form ON':'Admin: Owned Only'}</button>`:''}
+    </div>
+    <div class="row">${formTabs.map(([k,lbl])=>`<button data-ff="${k}" style="min-width:0;padding:6px 8px;font-size:8px;${pickFilterForm===k?'border-color:#ffcb3d':''}">${lbl}</button>`).join('')}</div>
+    <div class="row"><button data-fg="0" style="min-width:0;padding:5px 7px;font-size:8px;${pickFilterGen===0?'border-color:#5ff':''}">All Gens</button>`+RG.map((_,i)=>`<button data-fg="${i+1}" style="min-width:0;padding:5px 7px;font-size:8px;${pickFilterGen===i+1?'border-color:#5ff':''}">G${i+1}</button>`).join('')+`</div>
+    <div class="rgs">`+filtered.map(({p,i})=>{
+      const o=!!S.own[i],cls=formClass(p.f);
+      return `<button data-pick="${i}" style="border-color:${RC[p.r]};min-width:0;padding:8px;font-size:8px">
+        <img class="pk ${cls}" src="${spriteURL(p.sid,formIsShiny(p.f))}" loading="lazy">
+        #${p.id} ${p.n}${!o?' <small style="color:#ffcb3d">[ADMIN]</small>':''}
+      </button>`;
+    }).join('')+`</div>
+    <button id="bk">Back</button>`;
+    q('pk_q').oninput=e=>{pickQuery=e.target.value;menu('pick')};
+    if(q('pk_any'))q('pk_any').onclick=()=>{adminPickAny=!adminPickAny;menu('pick')};
+    ov.querySelectorAll('[data-ff]').forEach(b=>b.onclick=()=>{pickFilterForm=b.dataset.ff;menu('pick')});
+    ov.querySelectorAll('[data-fg]').forEach(b=>b.onclick=()=>{pickFilterGen=+b.dataset.fg;menu('pick')});
+    ov.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
+      const idx=+b.dataset.pick;
+      if(!S.own[idx]){S.own[idx]=1;pIV(idx);sv()}
+      sel=idx;menu();
+    });
+    q('bk').onclick=()=>menu();return;
+  }
   if(sc==='shop'){
     const p=PARTNERS[sel],types=getPartnerTypes(p.id),offTypeKeys=Object.keys(MV).filter(k=>isOffTypeTM(k,p)),learned=pTMs(sel);
     const capItems=['slot_pass_2','slot_pass_3'].map(k=>{
@@ -733,7 +806,7 @@ function menu(sc){
     const pulls=S.gachaPulls||0,canPick=pulls>=400;
     ov.innerHTML=`<h1>Gacha</h1><div>Coins: ${S.coins.toLocaleString()} · Banner: G${gGen} ${RG[gGen-1]} · Pity: ${pulls}/400</div>
     <div class="row">${genButtons}</div>
-    <div style="font-size:9px;max-width:560px;line-height:1.8"><span style="color:#e33">Demonic: 1 in 200,000</span> · <span style="color:#5ff">Shiny: 1 in 128</span> · <span style="color:#f6a">${hasMega?'Mega: 1.5%':'No Megas in Gen '+gGen}</span></div>
+    <div style="font-size:9px;max-width:620px;line-height:1.8"><span style="color:#ff77ff">Shiny Mega Demonic</span> · <span style="color:#d8b4fe">Shiny Demonic</span> · <span style="color:#7ef">Shiny Mega</span> · <span style="color:#e33">Demonic</span> · <span style="color:#5ff">Shiny</span> · <span style="color:#f6a">${hasMega?'Mega: 1.5%':'No Megas in Gen '+gGen}</span></div>
     <div style="max-height:140px;overflow:auto;font-size:9px">${gmsg}</div>
     <div class="row"><button id="p1">Pull x1 (100)</button><button id="p10">Pull x10 (900)</button><button id="bk">Back</button></div>
     <div class="panel" style="margin-top:8px">
@@ -783,13 +856,24 @@ function menu(sc){
     q('bk').onclick=()=>menu();return;
   }
   if(sc==='dex'){
-    const fMap={base:0,mega:1,shiny:3,demon:2},tf=fMap[dexTab],list=PARTNERS.map((p,i)=>({p,i})).filter(x=>x.p.f===tf&&(tf===1||x.p.g===cg));
-    const genBtns=tf===1?'':`<div class="row">`+RG.map((n,i)=>`<button data-g="${i+1}" style="min-width:0;padding:6px 8px;${i+1===cg?'border-color:#ffcb3d':''}">G${i+1}</button>`).join('')+`</div>`;
-    ov.innerHTML=`<h1>Pokédex</h1><div class="row"><button id="t0" style="${dexTab==='base'?'border-color:#ffcb3d':''}">Base (${countOwn(0)}/1025)</button><button id="t1" style="${dexTab==='mega'?'border-color:#f6a':''}">Megas (${countOwn(1)}/${MEGA_DATA.length})</button><button id="t2" style="${dexTab==='shiny'?'border-color:#5ff':''}">Shiny (${countOwn(3)}/1025)</button><button id="t3" style="${dexTab==='demon'?'border-color:#e33':''}">Demonic (${countOwn(2)}/1025)</button></div>${genBtns}<div class="rgs">`+list.map(({p,i})=>{const o=S.own[i],cls=p.f===3?'sh':p.f===2?'dm':p.f===1?'mg':'';return `<button data-i="${i}" ${o?'':'disabled'} style="border-color:${RC[p.r]};min-width:0;padding:8px;font-size:8px"><img class="pk ${cls}" src="${spriteURL(p.sid,p.f===3)}" style="${o?'':'filter:brightness(0) opacity(.5)'}" loading="lazy">${o?`#${p.id} ${p.n}`:`#${p.id} ???`}</button>`}).join('')+`</div><button id="bk">Back</button>`;
+    const fMap={base:0,mega:1,shiny:3,demon:2,smega:4,sdemon:5,smdemon:6},tf=fMap[dexTab]??0;
+    const isMegaTab=tf===1||tf===4||tf===6;
+    const list=PARTNERS.map((p,i)=>({p,i})).filter(x=>x.p.f===tf&&(isMegaTab||x.p.g===cg));
+    const genBtns=isMegaTab?'':`<div class="row">`+RG.map((n,i)=>`<button data-g="${i+1}" style="min-width:0;padding:6px 8px;${i+1===cg?'border-color:#ffcb3d':''}">G${i+1}</button>`).join('')+`</div>`;
+    ov.innerHTML=`<h1>Pokédex</h1><div class="row" style="max-width:960px">
+      <button id="t0" style="${dexTab==='base'?'border-color:#ffcb3d':''}">Base (${countOwn(0)}/1025)</button>
+      <button id="t1" style="${dexTab==='mega'?'border-color:#f6a':''}">Megas (${countOwn(1)}/${MEGA_DATA.length})</button>
+      <button id="t2" style="${dexTab==='shiny'?'border-color:#5ff':''}">Shiny (${countOwn(3)}/1025)</button>
+      <button id="t3" style="${dexTab==='demon'?'border-color:#e33':''}">Demonic (${countOwn(2)}/1025)</button>
+      <button id="t4" style="${dexTab==='smega'?'border-color:#7ef':''}">S.Mega (${countOwn(4)}/${MEGA_DATA.length})</button>
+      <button id="t5" style="${dexTab==='sdemon'?'border-color:#d8b4fe':''}">S.Demon (${countOwn(5)}/1025)</button>
+      <button id="t6" style="${dexTab==='smdemon'?'border-color:#ff77ff':''}">S.Mega Demon (${countOwn(6)}/${MEGA_DATA.length})</button>
+    </div>${genBtns}<div class="rgs">`+list.map(({p,i})=>{const o=S.own[i],cls=formClass(p.f);return `<button data-i="${i}" ${o?'':'disabled'} style="border-color:${RC[p.r]};min-width:0;padding:8px;font-size:8px"><img class="pk ${cls}" src="${spriteURL(p.sid,formIsShiny(p.f))}" style="${o?'':'filter:brightness(0) opacity(.5)'}" loading="lazy">${o?`#${p.id} ${p.n}`:`#${p.id} ???`}</button>`}).join('')+`</div><button id="bk">Back</button>`;
     q('t0').onclick=()=>{dexTab='base';menu('dex')};q('t1').onclick=()=>{dexTab='mega';menu('dex')};q('t2').onclick=()=>{dexTab='shiny';menu('dex')};q('t3').onclick=()=>{dexTab='demon';menu('dex')};
+    q('t4').onclick=()=>{dexTab='smega';menu('dex')};q('t5').onclick=()=>{dexTab='sdemon';menu('dex')};q('t6').onclick=()=>{dexTab='smdemon';menu('dex')};
     ov.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{cg=+b.dataset.g;menu('dex')});ov.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;menu()});q('bk').onclick=()=>menu();return;
   }
-  const p=PARTNERS[sel],m=pMas(sel),cls=p.f===3?'sh':p.f===2?'dm':p.f===1?'mg':'';
+  const p=PARTNERS[sel],m=pMas(sel),cls=formClass(p.f);
   const pl=(id,c,ic,t,s,dis=false)=>`<button class="pill" id="${id}" style="--c:${c}" ${dis?'disabled':''}><b>${ic}</b><span>${t}<br><small>${s}</small></span></button>`;
   const pr=regionProgress(selReg),autoTag=isAutoUnlockedForRegion(selReg)?'Auto Ready':(selReg===1?'Auto @ 5:00':'Auto @ Arceus');
   const canTitan=(S.evGems||0)>=300,soc=getSocial(),reqCount=ensureArr(soc.requests,currentUser).length+ensureArr(soc.invites,currentUser).length;
@@ -802,15 +886,16 @@ function menu(sc){
   </div>
   <div class="hubg">
     <div class="col">
+      ${pl('pkbtn','#ff77ff','🎯','Choose Partner','All forms · Search')}
       ${pl('cl','#f66','📖','Pokédex',countOwn(0)+' / 1025 Base')}
       ${pl('ug','#4d8','⬆️','Train Partner','Upgrades · Items · EV/IV')}
       ${pl('shbtn','#ffcb3d','🛒','Shop','Charms (2/3 items) & TMs')}
       ${pl('gc','#a6f','🎰','Gacha','Pity '+Math.min(400,S.gachaPulls||0)+'/400 Legendary')}
     </div>
     <div class="col" style="text-align:center">
-      <img class="pk ${cls}" style="width:96px;height:96px" src="${spriteURL(p.sid,p.f===3)}">
+      <img class="pk ${cls}" style="width:96px;height:96px" src="${spriteURL(p.sid,formIsShiny(p.f))}">
       <div>#${p.id} ${p.n} (M.Lv.${m.lv})</div>
-      <div class="ab" style="border-color:${RC[p.r]}"><span style="color:${RC[p.r]}">★ ${RAR[p.r]} · Gen ${p.g}</span><br>${p.f===2?'Demonic: ×2.8 DMG & life leech':p.f===1?'Mega: ×1.9 DMG':p.f===3?`Shiny: ×1.7 DMG · ${MV[p.m].ic} ${MV[p.m].n}`:`TMs: ${pTMs(sel).length} · Items ${pEq(sel).length}/${maxItemSlots(sel)}`}</div>
+      <div class="ab" style="border-color:${RC[p.r]}"><span style="color:${RC[p.r]}">★ ${RAR[p.r]} · Gen ${p.g}</span><br>DMG ×${formDmgMul(p.f).toFixed(1)} · TMs: ${pTMs(sel).length} · Items ${pEq(sel).length}/${maxItemSlots(sel)}</div>
       ${pl('pl','#fc3','▶️','Play',RG[selReg-1]+' · ×'+regionRewardMul(selReg)+' Coins · '+autoTag)}
       ${pl('tg','#f6a','👹','Titan Gauntlet',canTitan?'300 EV Gems · 6m prep · No Auto':`Locked (${S.evGems||0}/300) · Tap for bar`)}
     </div>
@@ -822,6 +907,7 @@ function menu(sc){
     </div>
   </div>`;
   q('lo').onclick=()=>{sv();currentUser=null;isAdmin=false;activeRoomId=null;syncAdminTopButton();authScreen('login')};
+  q('pkbtn').onclick=()=>menu('pick');
   q('cl').onclick=()=>{dexTab='base';cg=p.g;menu('dex')};q('ug').onclick=()=>menu('up');q('shbtn').onclick=()=>menu('shop');
   q('gc').onclick=()=>{gmsg='';gGen=p.g;menu('gacha')};q('psbtn').onclick=()=>menu('pass');q('frbtn').onclick=()=>menu('friends');
   q('pl').onclick=()=>start(sel,false);
@@ -878,12 +964,12 @@ function start(i,gauntlet=false){
   const p=partner,u=pUp(i),iv=pIV(i),ev=pEV(i),mast=pMas(i).lv;
   const mh=100+20*u.hp+iv.hp+Math.floor(ev.hp/4)+(p.f?40:0);
   const mv={[p.m]:1};
-  if(p.f===1||p.f===2)mv[p.id===150?'psychic':MVK[(p.id+1)%4]]=1;
-  if(p.f===2)mv[MVK[(p.id+2)%4]]=1;
+  if(formIsMega(p.f)||formIsDemon(p.f))mv[p.id===150?'psychic':MVK[(p.id+1)%4]]=1;
+  if(formIsDemon(p.f))mv[MVK[(p.id+2)%4]]=1;
   for(const tmKey of pTMs(i))if(MV[tmKey]&&!mv[tmKey])mv[tmKey]=1;
-  const dmgMul=[1,1.08,1.16,1.25,1.4,1.9,1.7,2.8][p.r]*(1+iv.atk*.005+ev.atk*.001+(mast-1)*.05);
+  const dmgMul=[1,1.08,1.16,1.25,1.4,1.9,1.7,2.8,3.2,4.2,5.5][p.r]*(1+iv.atk*.005+ev.atk*.001+(mast-1)*.05);
   const rm=regionDiffMul(selReg),rewMul=regionRewardMul(selReg),items=pEq(i).slice(0,maxItemSlots(i));
-  G={t:0,combatTime:0,x:0,y:0,hp:mh,max:mh,sp:150*(1+.05*u.sp+iv.spe*.003+ev.spe*.001)*(items.includes('choice_scarf')?1.35:1),mg:65*(items.includes('smooth_rock')?1.2:1),xp:0,need:5,lv:1,kills:0,dmgDealt:0,rerolls:2,passives:{},mv,cd:{},en:[],sh:[],gm:[],ch:[],ct:5,rifts:[],nextRift:180,riftAlert:null,inRift:0,riftReturn:null,riftArena:null,riftBossAlive:0,fx:[],st:0,hit:0,ang:0,boss:0,dm:(1+.1*u.dm)*dmgMul*(items.includes('choice_band')?1.4:1)*(items.includes('life_orb')?1.3:1),ls:p.f===2,items,sashCd:0,balloonReady:1,moving:0,reg:selReg,rm,rewMul,judge:0,arceus:null,arena:null,abt:0,gauntlet,prepTime:gauntlet?360:0,wave:1,pendingChestLevelUp:0,autoGoal:{type:null,x:0,y:0,ttl:0}};
+  G={t:0,combatTime:0,x:0,y:0,hp:mh,max:mh,sp:150*(1+.05*u.sp+iv.spe*.003+ev.spe*.001)*(items.includes('choice_scarf')?1.35:1),mg:65*(items.includes('smooth_rock')?1.2:1),xp:0,need:5,lv:1,kills:0,dmgDealt:0,rerolls:2,passives:{},mv,cd:{},en:[],sh:[],gm:[],ch:[],ct:5,rifts:[],nextRift:180,riftAlert:null,inRift:0,riftReturn:null,riftArena:null,riftBossAlive:0,fx:[],st:0,hit:0,ang:0,boss:0,dm:(1+.1*u.dm)*dmgMul*(items.includes('choice_band')?1.4:1)*(items.includes('life_orb')?1.3:1),ls:formIsDemon(p.f),items,sashCd:0,balloonReady:1,moving:0,reg:selReg,rm,rewMul,judge:0,arceus:null,arena:null,abt:0,gauntlet,prepTime:gauntlet?360:0,wave:1,pendingChestLevelUp:0,autoGoal:{type:null,x:0,y:0,ttl:0}};
   if(gauntlet||!isAutoUnlockedForRegion(selReg))auto=false;
   syncAutoButton();syncAdminTopButton();for(let k=0;k<4;k++)spawnChest(120,380);ov.className='h';state='play';
 }
@@ -896,12 +982,12 @@ function triggerJudgement(){
   recordRegionTime(G.reg,G.t,true);const unlockedAuto=unlockAutoForRegion(G.reg,`ARCEUS REACHED! AUTO PLAY UNLOCKED FOR ${RG[G.reg-1].toUpperCase()}!`);const unlocked=S.reg<9&&G.reg===S.reg;if(unlocked)S.reg++;sv();syncAutoButton();
   const hp=12000*G.rm;G.arceus={x:G.arena.x,y:G.arena.y-220,hp,mh:hp,r:44,s:82,id:493,b:1,A:1,f:0,hc:0};G.en.push(G.arceus);spawnJudgementBoss();spawnJudgementBoss();
   state='judge';ov.className='judge';
-  ov.innerHTML=`<img src="${spriteURL(493)}" style="width:120px;height:120px;image-rendering:pixelated;filter:drop-shadow(0 0 24px #ffcb3d)"><h1 style="font-size:clamp(22px,5vw,40px);color:#ffcb3d;text-shadow:0 0 24px #ff9900">ARCEUS, THE JUDGEMENT</h1><div style="max-width:480px;font-size:10px;line-height:1.9;color:#ffe">${unlocked?`<div style="color:#5f8;margin-bottom:8px">Unlocked ${RG[S.reg-1]}!</div>`:''}${unlockedAuto?`<div style="color:#5ff;margin-bottom:8px">Unlocked Auto Play for ${RG[G.reg-1]}!</div>`:''}You are trapped in the Judgement Circle.<br>Time is frozen! Auto Play is disabled here.<br>Arceus cannot be defeated — survive and advance the clock with bosses.</div><button class="go" id="jg">Face Judgement</button>`;
+  ov.innerHTML=`<img src="${spriteURL(493)}" style="width:120px;height:120px;image-rendering:pixelated;filter:drop-shadow(0 0 24px #ffcb3d)"><h1 style="font-size:clamp(22px,5vw,40px);color:#ffcb3d;text-shadow:0 0 24px #ff9900">ARCEUS, THE JUDEMENT</h1><div style="max-width:480px;font-size:10px;line-height:1.9;color:#ffe">${unlocked?`<div style="color:#5f8;margin-bottom:8px">Unlocked ${RG[S.reg-1]}!</div>`:''}${unlockedAuto?`<div style="color:#5ff;margin-bottom:8px">Unlocked Auto Play for ${RG[G.reg-1]}!</div>`:''}You are trapped in the Judgement Circle.<br>Time is frozen! Auto Play is disabled here.<br>Arceus cannot be defeated — survive and advance the clock with bosses.</div><button class="go" id="jg">Face Judgement</button>`;
   q('jg').onclick=()=>{ov.className='h';state='play'};
 }
 function lvlUp(){
   state='lv';const o=[],full=Object.keys(G.mv).length>=6,pTypes=getPartnerTypes(partner.id),locked=hasItem('choice_band');
-  for(const k in MV){const m=MV[k];if(m.combo||(m.sh&&partner.f!==3)||(locked&&!G.mv[k]))continue;if(!(m.u||m.sh||pTypes.includes(m.t)||k===partner.m))continue;if((G.mv[k]||0)<5&&(!full||G.mv[k]))o.push({t:'m',k,n:m.n+' '+((G.mv[k]||0)+1),d:m.d,sh:m.sh,ic:m.ic})}
+  for(const k in MV){const m=MV[k];if(m.combo||(m.sh&&!formIsShiny(partner.f))||(locked&&!G.mv[k]))continue;if(!(m.u||m.sh||pTypes.includes(m.t)||k===partner.m))continue;if((G.mv[k]||0)<5&&(!full||G.mv[k]))o.push({t:'m',k,n:m.n+' '+((G.mv[k]||0)+1),d:m.d,sh:m.sh,ic:m.ic})}
   PS.forEach(p=>o.push({t:'p',k:p.k,n:p.n,d:p.d,ic:IC[p.k]}));
   G.opts=o.sort(()=>Math.random()-.5).slice(0,3);ov.className='';
   ov.innerHTML=`<div class="panel"><h1>Level ${G.lv}!</h1>`+G.opts.map((o,i)=>`<button class="card ${o.sh?'shiny':o.t==='m'?'gold':''}" data-i="${i}"><i>${o.ic}</i><span><strong>${o.n}</strong><br><small>${o.d}</small></span></button>`).join('')+`<div class="row"><button id="rr" ${G.rerolls?'':'disabled'}>Reroll (${G.rerolls})</button></div></div>`;
@@ -1025,14 +1111,14 @@ function draw(){
   for(const s of G.sh){if(s.sh){X.fillStyle='#5ff';X.beginPath();X.arc(s.x,s.y,7,0,7);X.fill();X.fillStyle='#fff';X.beginPath();X.arc(s.x,s.y,3,0,7);X.fill()}else{X.fillStyle='#ffcb3d';X.beginPath();X.arc(s.x,s.y,5,0,7);X.fill()}}
   for(const k in G.mv){const m=MV[k];if(m&&m.kind==='orbit'){const n=G.mv[k]+1+(hasItem('loaded_dice')?1:0),rad=m.sh?95:75;X.fillStyle=m.sh?'#5ff':'#6d6';for(let i=0;i<n;i++){const a=G.ang+i*6.283/n;X.beginPath();X.arc(G.x+Math.cos(a)*rad,G.y+Math.sin(a)*rad,9,0,7);X.fill()}}}
   for(const f of G.fx){if(f.R){X.strokeStyle=f.sh?'rgba(85,255,255,'+f.t*2.2+')':'rgba(80,180,255,'+f.t*2.5+')';X.lineWidth=f.sh?7:4;X.beginPath();X.arc(f.x,f.y,f.R*(1-f.t/.38)+10,0,7);X.stroke()}else if(f.bolt){X.strokeStyle=f.sh?'#5ff':'#ff6';X.lineWidth=f.sh?6:4;X.beginPath();X.moveTo(f.x,f.y-280);X.lineTo(f.x,f.y);X.stroke()}else{X.fillStyle=f.col||'#fff';X.font='bold 18px monospace';X.fillText(f.s,f.x,f.y-(.45-f.t)*35)}}
-  const pim=getImg(partner.sid,partner.f===3),psz=partner.f===1?64:56;
-  if(partner.f){X.fillStyle=partner.f===2?'rgba(220,20,20,.35)':partner.f===3?'rgba(80,255,255,.28)':'rgba(255,100,170,.3)';X.beginPath();X.arc(G.x,G.y,26,0,7);X.fill()}
-  X.filter=partner.f===2?'hue-rotate(300deg) saturate(3) brightness(.6) contrast(1.4)':partner.f===1?'saturate(1.6) brightness(1.15)':'none';
+  const pim=getImg(partner.sid,formIsShiny(partner.f)),psz=formIsMega(partner.f)?64:56;
+  if(partner.f){X.fillStyle=formIsDemon(partner.f)?'rgba(220,20,20,.35)':formIsShiny(partner.f)?'rgba(80,255,255,.28)':'rgba(255,100,170,.3)';X.beginPath();X.arc(G.x,G.y,26,0,7);X.fill()}
+  X.filter=formCanvasFilter(partner.f);
   drawSpriteOrFallback(pim,partner.sid,G.x,G.y,psz,'#ffcb3d');X.filter='none';X.restore();drawJoystick();
 }
 function hudUp(){
   const on=G&&state!=='menu'&&state!=='auth'&&state!=='dead';hud.style.display=on?'block':'none';ab.style.display=on?'block':'none';mb.style.display=on?'block':'none';if(!on)return;
-  syncAutoButton();q('pe').src=spriteURL(partner.sid,partner.f===3);q('pe').className=partner.f===2?'dm':partner.f===3?'sh':partner.f===1?'mg':'';
+  syncAutoButton();q('pe').src=spriteURL(partner.sid,formIsShiny(partner.f));q('pe').className=formClass(partner.f);
   q('lvb').textContent='Lv. '+G.lv;q('hn').textContent=partner.n;q('hf').style.width=Math.max(0,G.hp/G.max*100)+'%';q('ht').textContent=Math.max(0,Math.ceil(G.hp))+' / '+Math.round(G.max);
   q('sl').innerHTML=Object.keys(G.mv).slice(0,6).map(k=>`<b>${(MV[k]&&MV[k].ic)||'✨'}<small>${G.mv[k]}</small></b>`).join('');
   const elapsed=G.combatTime||0,dps=elapsed>0?Math.round((G.dmgDealt||0)/elapsed):0,itemIcons=(G.items||[]).map(k=>ITEMS[k]?ITEMS[k].ic:'').join(' ');
