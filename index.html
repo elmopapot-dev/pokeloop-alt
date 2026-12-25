@@ -55,7 +55,10 @@ input.inp:focus{border-color:var(--ac)}
 .pk.sh{filter:drop-shadow(0 0 6px #5ff)}
 .pk.dm{filter:hue-rotate(300deg) saturate(3) brightness(.55) contrast(1.4) drop-shadow(0 0 8px #e22)}
 .pk.mg{filter:saturate(1.6) brightness(1.15) drop-shadow(0 0 8px #f6a)}
-.panel{display:flex;flex-direction:column;gap:10px;width:min(720px,100%);background:#0d0f1ccc;border:2px solid #ffcb3d55;border-radius:18px;padding:18px;align-items:center}
+.panel{position:relative;display:flex;flex-direction:column;gap:10px;width:min(720px,100%);background:#0d0f1ccc;border:2px solid #ffcb3d55;border-radius:18px;padding:18px;align-items:center}
+.close-x{position:absolute;top:12px;right:12px;min-width:38px;min-height:38px;padding:0;border-radius:999px;border-color:#f66;background:#260d14;color:#ffd6d6;font-size:14px;box-shadow:none}
+.prog-wrap{width:100%;height:20px;background:#111626;border:2px solid #e879f9;border-radius:999px;overflow:hidden;position:relative}
+.prog-fill{height:100%;background:linear-gradient(90deg,#a855f7,#f0abfc);transition:width .25s ease}
 .card{display:flex;gap:14px;align-items:center;text-align:left;border-radius:12px;min-width:0;width:100%;font-family:system-ui,sans-serif;font-size:13px;padding:12px;border-color:#59f}
 .card.gold{border-color:#ffcb3d;background:#2a2410}
 .card.shiny{border-color:#5ff;background:#0e2630}
@@ -306,6 +309,10 @@ let currentUser=null,S=defaultSave();
 function pUp(i){if(!S.upByPartner)S.upByPartner={};const u=S.upByPartner[i]||(S.upByPartner[i]={hp:0,dm:0,sp:0,xp:0,slots:0});if(typeof u.slots!=='number')u.slots=0;return u}
 function pIV(i){if(!S.ivByPartner)S.ivByPartner={};return S.ivByPartner[i]||(S.ivByPartner[i]={hp:(Math.random()*32)|0,atk:(Math.random()*32)|0,spe:(Math.random()*32)|0})}
 function pEV(i){if(!S.evByPartner)S.evByPartner={};return S.evByPartner[i]||(S.evByPartner[i]={hp:0,atk:0,spe:0})}
+function totalEVsEarned(){
+  if(!S.evByPartner)return 0;
+  return Object.values(S.evByPartner).reduce((sum,ev)=>sum+(ev.hp||0)+(ev.atk||0)+(ev.spe||0),0);
+}
 function pMas(i){if(!S.mastery)S.mastery={};return S.mastery[i]||(S.mastery[i]={lv:1,xp:0})}
 function pEq(i){if(!S.equippedByPartner)S.equippedByPartner={};return S.equippedByPartner[i]||(S.equippedByPartner[i]=[])}
 function pTMs(i){if(!S.tmLearnedByPartner)S.tmLearnedByPartner={};return S.tmLearnedByPartner[i]||(S.tmLearnedByPartner[i]=[])}
@@ -497,9 +504,25 @@ function authScreen(mode='login',msg=''){
   };
 }
 
+function titanLockModal(){
+  const gems=S.evGems||0,need=300,pct=Math.min(100,Math.round((gems/need)*100)),totalEVs=totalEVsEarned();
+  ov.innerHTML=`<div class="panel" style="max-width:460px">
+    <button class="close-x" id="tl_close" aria-label="Close">×</button>
+    <h1>Titan Gauntlet Locked</h1>
+    <div style="font-size:9px;color:#e9d5ff">Collect 300 EV Gems to unlock Titan Gauntlet.</div>
+    <div class="prog-wrap"><div class="prog-fill" style="width:${pct}%"></div></div>
+    <div style="font-size:10px;color:#ffcb3d">${evCrystalIcon(14)} ${gems} / ${need} EV Gems (${pct}%)</div>
+    <div style="font-size:10px;color:#5ff">Total EVs Earned (All Partners): ${totalEVs} EVs</div>
+    <button id="tl_ok" style="border-color:#59f">Close</button>
+  </div>`;
+  q('tl_close').onclick=()=>menu();
+  q('tl_ok').onclick=()=>menu();
+}
+
 function menu(sc){
   if(!currentUser)return authScreen('login');
   state='menu';ov.className='title';
+  if(sc==='titan_lock')return titanLockModal();
   if(sc==='shop'){
     const p=PARTNERS[sel],types=getPartnerTypes(p.id),offTypeKeys=Object.keys(MV).filter(k=>isOffTypeTM(k,p)),learned=pTMs(sel);
     const capItems=['slot_pass_2','slot_pass_3'].map(k=>{
@@ -628,7 +651,7 @@ function menu(sc){
       <div>#${p.id} ${p.n} (M.Lv.${m.lv})</div>
       <div class="ab" style="border-color:${RC[p.r]}"><span style="color:${RC[p.r]}">★ ${RAR[p.r]} · Gen ${p.g}</span><br>${p.f===2?'Demonic: ×2.8 DMG & life leech':p.f===1?'Mega: ×1.9 DMG':p.f===3?`Shiny: ×1.7 DMG · ${MV[p.m].ic} ${MV[p.m].n}`:`TMs: ${pTMs(sel).length} · Items ${pEq(sel).length}/${maxItemSlots(sel)}`}</div>
       ${pl('pl','#fc3','▶️','Play',RG[selReg-1]+' · ×'+regionRewardMul(selReg)+' Coins · '+autoTag)}
-      ${pl('tg','#f6a','👹','Titan Gauntlet',canTitan?'300 EV Gems · 6m prep · No Auto':'Locked (Need 300 EV Gems)',!canTitan)}
+      ${pl('tg','#f6a','👹','Titan Gauntlet',canTitan?'300 EV Gems · 6m prep · No Auto':`Locked (${S.evGems||0}/300) · Tap for bar`)}
     </div>
     <div class="col">
       ${pl('rgbtn','#fa3','🗺️','Regions',RG[selReg-1]+' · Nodes '+pr.nodes+'/40')}
@@ -640,7 +663,9 @@ function menu(sc){
   q('lo').onclick=()=>{sv();currentUser=null;activeRoomId=null;authScreen('login')};
   q('cl').onclick=()=>{dexTab='base';cg=p.g;menu('dex')};q('ug').onclick=()=>menu('up');q('shbtn').onclick=()=>menu('shop');
   q('gc').onclick=()=>{gmsg='';gGen=p.g;menu('gacha')};q('psbtn').onclick=()=>menu('pass');q('frbtn').onclick=()=>menu('friends');
-  q('pl').onclick=()=>start(sel,false);q('tg').onclick=()=>{if((S.evGems||0)<300)return;S.evGems-=300;sv();start(sel,true)};q('rgbtn').onclick=()=>menu('reg');
+  q('pl').onclick=()=>start(sel,false);
+  q('tg').onclick=()=>{if((S.evGems||0)<300)return menu('titan_lock');S.evGems-=300;sv();start(sel,true)};
+  q('rgbtn').onclick=()=>menu('reg');
 }
 
 function spawnChest(minR=120,maxR=460){
