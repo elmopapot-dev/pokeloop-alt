@@ -116,8 +116,8 @@ const C=document.getElementById('c'),X=C.getContext('2d'),ov=document.getElement
 const q=id=>document.getElementById(id);
 const BIG_CHEST_HOLD=2.6;
 function simpleHash(str){let h=0;for(let i=0;i<str.length;i++){h=((h<<5)-h)+str.charCodeAt(i);h|=0}return 'h_'+h}
-const ADMIN_USER='admin';
-const ADMIN_PASS_HASH=simpleHash('arceus');
+const ADMIN_USER='n8pokeguy';
+const ADMIN_PASS_HASH=simpleHash('7gyu89z412345');
 let W,H,Z=1;const PX=2;
 function rs(){Z=Math.max(1,Math.min(innerWidth/760,innerHeight/380));W=innerWidth/Z;H=innerHeight/Z;C.width=Math.ceil(innerWidth/PX);C.height=Math.ceil(innerHeight/PX)}
 addEventListener('resize',rs);rs();
@@ -592,8 +592,8 @@ function adminLoginScreen(msg=''){
   ov.innerHTML=`<div class="panel" style="max-width:420px;border-color:#ffcb3d">
     <h1 style="color:#ffcb3d">Admin Account</h1>
     <div style="font-size:9px;color:#ffe4a0;line-height:1.6">Enter admin credentials here. The admin account cannot be used in regular Log In or Sign Up.</div>
-    <input class="inp" id="adu" placeholder="Admin username" autocomplete="off">
-    <input class="inp" id="adp" type="password" placeholder="Admin password" autocomplete="off">
+    <input class="inp" id="adu" placeholder="Admin username" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <input class="inp" id="adp" type="password" placeholder="Admin password" autocomplete="off" autocapitalize="none" spellcheck="false">
     ${msg?`<div style="color:#f66;font-size:9px">${msg}</div>`:''}
     <div class="row">
       <button class="go" id="adsub" style="padding:10px 24px;font-size:11px">Enter Admin</button>
@@ -602,8 +602,10 @@ function adminLoginScreen(msg=''){
   </div>`;
   q('adbk').onclick=()=>currentUser?menu():title();
   q('adsub').onclick=()=>{
-    const u=q('adu').value.trim().toLowerCase(),p=q('adp').value;
-    if(u!==ADMIN_USER||simpleHash(p)!==ADMIN_PASS_HASH)return adminLoginScreen('Invalid admin credentials.');
+    const u=q('adu').value.trim().toLowerCase();
+    const p=q('adp').value.trim();
+    if(u!==ADMIN_USER)return adminLoginScreen(`Wrong username (got "${u}"). Use "N8PokeGuy".`);
+    if(simpleHash(p)!==ADMIN_PASS_HASH)return adminLoginScreen('Wrong password. Check caps/spaces.');
     currentUser=ADMIN_USER;isAdmin=true;loadAccountSave(ADMIN_USER);syncAdminTopButton();menu();
   };
 }
