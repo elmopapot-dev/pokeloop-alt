@@ -373,6 +373,7 @@ function syncActiveItemsFromEq(){
 function finishLootStep(){
   lootQueue.shift();
   if(lootQueue.length){openLootModal();return}
+  if(G&&G.pendingChestLevelUp){G.pendingChestLevelUp=0;G.xp=0;G.lv++;G.need=Math.round(G.need*1.35+3);lvlUp();return}
   ov.className='h';state='play';
 }
 function openLootModal(){
@@ -526,7 +527,7 @@ let best=S.best,sel=24,selReg=1,dexTab='base',cg=1,gGen=1,gmsg='';
 let auto=false,state='menu',G,keys={},joy=null,partner=PARTNERS[24];
 
 function syncAutoButton(){
-  if(G&&G.gauntlet){auto=false;ab.disabled=true;ab.textContent='Auto: locked';return}
+  if(G&&(G.gauntlet||G.judge)){auto=false;ab.disabled=true;ab.textContent=G.judge?'Auto: banned':'Auto: locked';return}
   const activeReg=G?G.reg:selReg,unlocked=isAutoUnlockedForRegion(activeReg);
   if(!unlocked)auto=false;ab.disabled=!unlocked;ab.textContent=!unlocked?(activeReg===1?'Auto: 5:00':'Auto: Arceus'):('Auto: '+(auto?'on':'off'));
 }
@@ -701,7 +702,7 @@ function menu(sc){
     drawStatRadar(q('radar'),iv,ev,m.lv);
     ov.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(buyPartnerUp(sel,b.dataset.k))menu('up')});
     ov.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{if(trainEV(sel,b.dataset.ev))menu('up')});
-    ov.querySelectorAll('[data-it]').forEach(b=>{b.onclick=()=>{const k=b.dataset.it,idx=eq.indexOf(k);if(idx>=0)eq.splice(idx,1);else if(eq.length<slots)eq.push(k);sv();menu('up')}});
+    ov.querySelectorAll('[data-it]').forEach(b=>b.onclick=()=>{const k=b.dataset.it,idx=eq.indexOf(k);if(idx>=0)eq.splice(idx,1);else if(eq.length<slots)eq.push(k);sv();menu('up')});
     ov.querySelectorAll('[data-tm-rm]').forEach(b=>b.onclick=()=>{toggleLearnTM(b.dataset.tmRm);menu('up')});
     q('bk').onclick=()=>menu();return;
   }
@@ -811,20 +812,21 @@ function start(i,gauntlet=false){
   for(const tmKey of pTMs(i))if(MV[tmKey]&&!mv[tmKey])mv[tmKey]=1;
   const dmgMul=[1,1.08,1.16,1.25,1.4,1.9,1.7,2.8][p.r]*(1+iv.atk*.005+ev.atk*.001+(mast-1)*.05);
   const rm=regionDiffMul(selReg),rewMul=regionRewardMul(selReg),items=pEq(i).slice(0,maxItemSlots(i));
-  G={t:0,combatTime:0,x:0,y:0,hp:mh,max:mh,sp:150*(1+.05*u.sp+iv.spe*.003+ev.spe*.001)*(items.includes('choice_scarf')?1.35:1),mg:65*(items.includes('smooth_rock')?1.2:1),xp:0,need:5,lv:1,kills:0,dmgDealt:0,rerolls:2,passives:{},mv,cd:{},en:[],sh:[],gm:[],ch:[],ct:5,rifts:[],nextRift:180,riftAlert:null,inRift:0,riftReturn:null,riftArena:null,riftBossAlive:0,fx:[],st:0,hit:0,ang:0,boss:0,dm:(1+.1*u.dm)*dmgMul*(items.includes('choice_band')?1.4:1)*(items.includes('life_orb')?1.3:1),ls:p.f===2,items,sashCd:0,balloonReady:1,moving:0,reg:selReg,rm,rewMul,judge:0,arceus:null,arena:null,abt:0,gauntlet,prepTime:gauntlet?360:0,wave:1,autoGoal:{type:null,x:0,y:0,ttl:0}};
+  G={t:0,combatTime:0,x:0,y:0,hp:mh,max:mh,sp:150*(1+.05*u.sp+iv.spe*.003+ev.spe*.001)*(items.includes('choice_scarf')?1.35:1),mg:65*(items.includes('smooth_rock')?1.2:1),xp:0,need:5,lv:1,kills:0,dmgDealt:0,rerolls:2,passives:{},mv,cd:{},en:[],sh:[],gm:[],ch:[],ct:5,rifts:[],nextRift:180,riftAlert:null,inRift:0,riftReturn:null,riftArena:null,riftBossAlive:0,fx:[],st:0,hit:0,ang:0,boss:0,dm:(1+.1*u.dm)*dmgMul*(items.includes('choice_band')?1.4:1)*(items.includes('life_orb')?1.3:1),ls:p.f===2,items,sashCd:0,balloonReady:1,moving:0,reg:selReg,rm,rewMul,judge:0,arceus:null,arena:null,abt:0,gauntlet,prepTime:gauntlet?360:0,wave:1,pendingChestLevelUp:0,autoGoal:{type:null,x:0,y:0,ttl:0}};
   if(gauntlet||!isAutoUnlockedForRegion(selReg))auto=false;
   syncAutoButton();for(let k=0;k<4;k++)spawnChest(120,380);ov.className='h';state='play';
 }
 
 function spawnJudgementBoss(){const a=Math.random()*6.283,r=Math.max(120,G.arena.r-60),fid=BOSSES[(Math.random()*BOSSES.length)|0],hp=(300+G.t*0.8)*G.rm;G.en.push({x:G.arena.x+Math.cos(a)*r,y:G.arena.y+Math.sin(a)*r,hp,mh:hp,r:26,s:62,id:fid,b:1,f:0,hc:0})}
 function triggerJudgement(){
+  auto=false;
   G.judge=1;G.t=1800;G.arena={x:G.x,y:G.y,r:360};G.abt=5;G.rifts=[];G.autoGoal={type:null,x:0,y:0,ttl:0};
   G.ch=G.ch.filter(c=>Math.hypot(c.x-G.arena.x,c.y-G.arena.y)<=G.arena.r-32);while(G.ch.length<4)spawnChest(60,G.arena.r-70);
   recordRegionTime(G.reg,G.t,true);const unlockedAuto=unlockAutoForRegion(G.reg,`ARCEUS REACHED! AUTO PLAY UNLOCKED FOR ${RG[G.reg-1].toUpperCase()}!`);const unlocked=S.reg<9&&G.reg===S.reg;if(unlocked)S.reg++;sv();syncAutoButton();
   const hp=12000*G.rm;G.arceus={x:G.arena.x,y:G.arena.y-220,hp,mh:hp,r:44,s:82,id:493,b:1,A:1,f:0,hc:0};G.en.push(G.arceus);spawnJudgementBoss();spawnJudgementBoss();
   state='judge';ov.className='judge';
-  ov.innerHTML=`<img src="${spriteURL(493)}" style="width:120px;height:120px;image-rendering:pixelated;filter:drop-shadow(0 0 24px #ffcb3d)"><h1 style="font-size:clamp(22px,5vw,40px);color:#ffcb3d;text-shadow:0 0 24px #ff9900">ARCEUS, THE JUDGEMENT</h1><div style="max-width:480px;font-size:10px;line-height:1.9;color:#ffe">${unlocked?`<div style="color:#5f8;margin-bottom:8px">Unlocked ${RG[S.reg-1]}!</div>`:''}${unlockedAuto?`<div style="color:#5ff;margin-bottom:8px">Unlocked Auto Play for ${RG[G.reg-1]}!</div>`:''}You are trapped in the Judgement Circle.<br>Time is frozen! Arceus cannot be defeated — survive and advance the clock with bosses.</div><button class="go" id="jg">Face Judgement</button>`;
-  q('jg').onclick=()=>{ov.className='h';state='play'};if(auto)setTimeout(()=>{if(state==='judge'){ov.className='h';state='play'}},1500);
+  ov.innerHTML=`<img src="${spriteURL(493)}" style="width:120px;height:120px;image-rendering:pixelated;filter:drop-shadow(0 0 24px #ffcb3d)"><h1 style="font-size:clamp(22px,5vw,40px);color:#ffcb3d;text-shadow:0 0 24px #ff9900">ARCEUS, THE JUDGEMENT</h1><div style="max-width:480px;font-size:10px;line-height:1.9;color:#ffe">${unlocked?`<div style="color:#5f8;margin-bottom:8px">Unlocked ${RG[S.reg-1]}!</div>`:''}${unlockedAuto?`<div style="color:#5ff;margin-bottom:8px">Unlocked Auto Play for ${RG[G.reg-1]}!</div>`:''}You are trapped in the Judgement Circle.<br>Time is frozen! Auto Play is disabled here.<br>Arceus cannot be defeated — survive and advance the clock with bosses.</div><button class="go" id="jg">Face Judgement</button>`;
+  q('jg').onclick=()=>{ov.className='h';state='play'};
 }
 function lvlUp(){
   state='lv';const o=[],full=Object.keys(G.mv).length>=6,pTypes=getPartnerTypes(partner.id),locked=hasItem('choice_band');
@@ -833,7 +835,7 @@ function lvlUp(){
   G.opts=o.sort(()=>Math.random()-.5).slice(0,3);ov.className='';
   ov.innerHTML=`<div class="panel"><h1>Level ${G.lv}!</h1>`+G.opts.map((o,i)=>`<button class="card ${o.sh?'shiny':o.t==='m'?'gold':''}" data-i="${i}"><i>${o.ic}</i><span><strong>${o.n}</strong><br><small>${o.d}</small></span></button>`).join('')+`<div class="row"><button id="rr" ${G.rerolls?'':'disabled'}>Reroll (${G.rerolls})</button></div></div>`;
   ov.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>pick(+b.dataset.i));q('rr').onclick=()=>{if(G.rerolls>0){G.rerolls--;lvlUp()}};
-  if(auto&&!G.gauntlet)setTimeout(()=>state==='lv'&&pick(0),250);
+  if(auto&&!G.gauntlet&&!G.judge)setTimeout(()=>state==='lv'&&pick(0),250);
 }
 function pick(i){
   const o=G.opts[i];if(!o)return;
@@ -877,11 +879,13 @@ function nearest(){let b=null,bd=1e9;for(const e of G.en){const d=(e.x-G.x)**2+(
 function nearestShotTarget(){const e=nearest();if(e&&Math.hypot(e.x-G.x,e.y-G.y)<220)return e;let bestC=null,bd=260*260;for(const c of G.ch){if(!c.small||c.open)continue;const d=(c.x-G.x)**2+(c.y-G.y)**2;if(d<bd){bd=d;bestC=c}}return bestC||e}
 function spawn(){const a=Math.random()*6.283,r=Math.max(W,H)*.6,t=G.t,b=Math.floor(t/60)>G.boss&&(G.boss++,1),fid=b?BOSSES[G.reg-1]:FOES[(Math.random()*FOES.length)|0];G.en.push({x:G.x+Math.cos(a)*r,y:G.y+Math.sin(a)*r,hp:(b?60+t*3:3+t*.12)*G.rm,mh:(b?60+t*3:3+t*.12)*G.rm,r:b?26:14,s:(b?55:40+Math.random()*25)+t*.15,id:fid,b,f:0,hc:0})}
 function openChest(c){
-  if(!c.small&&!G.gauntlet&&Math.random()<0.65)grantRandomItem('BIG CHEST');
+  const isBig=!c.small;
+  if(isBig&&!G.gauntlet&&Math.random()<0.65)grantRandomItem('BIG CHEST');
   const r=Math.random(),cMul=G.rewMul*(hasItem('amulet_coin')?1.5:1);
   if(r<0.45){const gain=Math.round((25+((Math.random()*36)|0))*cMul);S.coins+=gain;sv();G.fx.push({x:c.x,y:c.y-12,t:.9,s:`+${gain}🪙`,col:'#ffcb3d'})}
   else if(r<0.75){const heal=Math.round(G.max*0.3);G.hp=Math.min(G.max,G.hp+heal);G.fx.push({x:c.x,y:c.y-12,t:.9,s:`+${heal} HP`,col:'#5f8'})}
   else{const xpGain=Math.max(5,Math.round(G.need*0.5*(hasItem('lucky_egg')?1.3:1)));G.xp+=xpGain;G.fx.push({x:c.x,y:c.y-12,t:.9,s:`+${xpGain} XP`,col:'#5df'})}
+  if(isBig){G.xp=G.need;G.pendingChestLevelUp=1;G.fx.push({x:c.x,y:c.y-28,t:1.2,s:'LEVEL UP!',col:'#ffcb3d'})}
 }
 function update(dt){
   G.combatTime=(G.combatTime||0)+dt;if(G.sashCd>0)G.sashCd=Math.max(0,G.sashCd-dt);
@@ -890,8 +894,8 @@ function update(dt){
   G.ang+=dt*2.5;G.hit-=dt;
   let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
   if(joy){const l=Math.hypot(joy.dx,joy.dy);if(l>8){mx=joy.dx/l;my=joy.dy/l}}
-  if(G.gauntlet)auto=false;
-  if(auto&&!G.gauntlet&&isAutoUnlockedForRegion(G.reg)){mx=my=0;let danger=false;for(const e of G.en){const dx=G.x-e.x,dy=G.y-e.y,d=Math.hypot(dx,dy)+1;if(d<160){danger=true;mx+=dx/d/d*90;my+=dy/d/d*90}}if(!danger&&!G.inRift){let bestR=null,riftDist=1e9;for(const rf of G.rifts){if(rf.life<=0)continue;const d=Math.hypot(rf.x-G.x,rf.y-G.y);if(d<riftDist){riftDist=d;bestR=rf}}if(bestR){const dx=bestR.x-G.x,dy=bestR.y-G.y,d=riftDist||1;mx=dx/d;my=dy/d}}const l=Math.hypot(mx,my);if(l>1){mx/=l;my/=l}}
+  if(G.gauntlet||G.judge)auto=false;
+  if(auto&&!G.gauntlet&&!G.judge&&isAutoUnlockedForRegion(G.reg)){mx=my=0;let danger=false;for(const e of G.en){const dx=G.x-e.x,dy=G.y-e.y,d=Math.hypot(dx,dy)+1;if(d<160){danger=true;mx+=dx/d/d*90;my+=dy/d/d*90}}if(!danger&&!G.inRift){let bestR=null,riftDist=1e9;for(const rf of G.rifts){if(rf.life<=0)continue;const d=Math.hypot(rf.x-G.x,rf.y-G.y);if(d<riftDist){riftDist=d;bestR=rf}}if(bestR){const dx=bestR.x-G.x,dy=bestR.y-G.y,d=riftDist||1;mx=dx/d;my=dy/d}}const l=Math.hypot(mx,my);if(l>1){mx/=l;my/=l}}
   G.moving=(Math.abs(mx)>0.05||Math.abs(my)>0.05)?1:0;G.x+=mx*G.sp*dt;G.y+=my*G.sp*dt;
   if(G.inRift&&G.riftArena){const dx=G.x-G.riftArena.x,dy=G.y-G.riftArena.y,d=Math.hypot(dx,dy),maxR=G.riftArena.r-16;if(d>maxR){G.x=G.riftArena.x+dx/d*maxR;G.y=G.riftArena.y+dy/d*maxR}}
   else if(G.judge&&G.arena){const dx=G.x-G.arena.x,dy=G.y-G.arena.y,d=Math.hypot(dx,dy),maxR=G.arena.r-16;if(d>maxR){G.x=G.arena.x+dx/d*maxR;G.y=G.arena.y+dy/d*maxR}G.abt-=dt;if(G.abt<=0){spawnJudgementBoss();G.abt=6}}
@@ -925,6 +929,7 @@ function update(dt){
   for(const g of G.gm){const dx=G.x-g.x,dy=G.y-g.y,d=Math.hypot(dx,dy)||1;if(g.evGem){const spd=Math.max(G.sp*1.15,260);g.x+=dx/d*spd*dt;g.y+=dy/d*spd*dt;if(d<18){S.evGems=(S.evGems||0)+1;sv();G.fx.push({x:G.x,y:G.y-30,t:1.4,s:'+1 EV GEM!',col:'#e879f9'});sfx(880,.14,'triangle');g.v=0}}else{if(d<G.mg){g.x+=dx/d*320*dt;g.y+=dy/d*320*dt}if(d<14){G.xp+=g.v*(1+.1*ux)*xpMul;if(hasItem('soul_dew'))S.coins+=1;g.v=0}}}
   G.gm=G.gm.filter(g=>g.v);G.fx.forEach(f=>f.t-=dt);G.fx=G.fx.filter(f=>f.t>0);
   if(lootQueue.length&&state==='play'){openLootModal();return}
+  if(G.pendingChestLevelUp){G.pendingChestLevelUp=0;G.xp=0;G.lv++;G.need=Math.round(G.need*1.35+3);lvlUp();return}
   if(G.xp>=G.need){G.xp-=G.need;G.lv++;G.need=Math.round(G.need*1.35+3);lvlUp()}
   if(G.hp<=0){if(hasItem('focus_sash')&&G.sashCd<=0){G.hp=1;G.sashCd=60;G.hit=1.2;G.fx.push({x:G.x,y:G.y-28,t:1.2,s:'FOCUS SASH!',col:'#ffcb3d'})}else if(G.inRift)exitRift(false);else dead()}
 }
