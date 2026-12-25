@@ -885,7 +885,7 @@ function openChest(c){
   if(r<0.45){const gain=Math.round((25+((Math.random()*36)|0))*cMul);S.coins+=gain;sv();G.fx.push({x:c.x,y:c.y-12,t:.9,s:`+${gain}🪙`,col:'#ffcb3d'})}
   else if(r<0.75){const heal=Math.round(G.max*0.3);G.hp=Math.min(G.max,G.hp+heal);G.fx.push({x:c.x,y:c.y-12,t:.9,s:`+${heal} HP`,col:'#5f8'})}
   else{const xpGain=Math.max(5,Math.round(G.need*0.5*(hasItem('lucky_egg')?1.3:1)));G.xp+=xpGain;G.fx.push({x:c.x,y:c.y-12,t:.9,s:`+${xpGain} XP`,col:'#5df'})}
-  if(isBig){G.xp=G.need;G.pendingChestLevelUp=1;G.fx.push({x:c.x,y:c.y-28,t:1.2,s:'LEVEL UP!',col:'#ffcb3d'})}
+  if(isBig||Math.random()<0.7){G.xp=G.need;G.pendingChestLevelUp=1;G.fx.push({x:c.x,y:c.y-28,t:1.2,s:'LEVEL UP!',col:'#ffcb3d'})}
 }
 function update(dt){
   G.combatTime=(G.combatTime||0)+dt;if(G.sashCd>0)G.sashCd=Math.max(0,G.sashCd-dt);
