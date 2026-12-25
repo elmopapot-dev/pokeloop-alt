@@ -210,6 +210,7 @@ const MV={
   warden:{n:'Warden',d:'[UPGRADE] Shield ring + +30 max HP',t:'universal',kind:'buff',ic:'🛡️',u:1},
   swords_dance:{n:'Swords Dance',d:'[UPGRADE] +25% attack damage',t:'universal',kind:'buff',ic:'⚔️',u:1},
   invincibility:{n:'Invincibility',d:'[ADMIN] Full invulnerability (Max Lv.5)',t:'admin',kind:'buff',ic:'👑',adminOnly:1},
+  one_shot:{n:'ONE SHOT',d:'[ADMIN] One-shots every Pokémon incl. Arceus (Max Lv.5)',t:'admin',kind:'buff',ic:'💀',adminOnly:1},
   sshot:{n:'Starlight',d:'[SHINY] Piercing cyan stars',t:'shiny',kind:'shot',ic:'🌟',sh:1},
   sorbit:{n:'Prismatic Ring',d:'[SHINY] Wide spinning crystals',t:'shiny',kind:'orbit',ic:'💎',sh:1},
   spulse:{n:'Aurora Pulse',d:'[SHINY] Huge burst + knockback',t:'shiny',kind:'pulse',ic:'🌈',sh:1},
@@ -342,12 +343,15 @@ const defaultSave=()=>({
   gachaPulls:0,
   passXP:0,passClaimed:{},lastPassPull:'',reg:1,best:0,bestByReg:{},clearedByReg:{},
   autoUnlockedByReg:{1:false},
-  adminInvincible:true
+  adminInvincible:true,
+  adminOneShot:true
 });
 let currentUser=null,isAdmin=false,S=defaultSave();
 let pickFilterForm='all',pickFilterGen=0,pickQuery='',adminPickAny=true;
 
 function canUseAdminInvincibility(){return !!(isAdmin&&S.adminInvincible)}
+function isShinyDemonicMegaMewtwo(p){return !!(p&&p.id===150&&p.f===6)}
+function canUseOneShot(){return !!(isAdmin&&S.adminOneShot&&isShinyDemonicMegaMewtwo(partner))}
 function pUp(i){if(!S.upByPartner)S.upByPartner={};const u=S.upByPartner[i]||(S.upByPartner[i]={hp:0,dm:0,sp:0,xp:0,slots:0});if(typeof u.slots!=='number')u.slots=0;return u}
 function pIV(i){if(!S.ivByPartner)S.ivByPartner={};return S.ivByPartner[i]||(S.ivByPartner[i]={hp:(Math.random()*32)|0,atk:(Math.random()*32)|0,spe:(Math.random()*32)|0})}
 function pEV(i){if(!S.evByPartner)S.evByPartner={};return S.evByPartner[i]||(S.evByPartner[i]={hp:0,atk:0,spe:0})}
@@ -556,6 +560,7 @@ function loadAccountSave(user){
   if(!Array.isArray(S.tmBag))S.tmBag=[];if(!S.tmLearnedByPartner)S.tmLearnedByPartner={};
   if(!S.bestByReg)S.bestByReg={};if(!S.clearedByReg)S.clearedByReg={};if(!S.autoUnlockedByReg)S.autoUnlockedByReg={1:false};
   if(typeof S.adminInvincible!=='boolean')S.adminInvincible=true;
+  if(typeof S.adminOneShot!=='boolean')S.adminOneShot=true;
   best=S.best||0;
 }
 const sv=()=>{if(!currentUser)return;try{localStorage.setItem('pokeloop_save_'+currentUser,JSON.stringify(S))}catch(e){}};
@@ -650,17 +655,19 @@ function adminLoginScreen(msg=''){
 function openAdminPanel(){
   if(!isAdmin)return;
   const prevState=state;
+  const isSDMM=isShinyDemonicMegaMewtwo(partner);
   state='admin';ov.className='';
-  ov.innerHTML=`<div class="panel" style="max-width:520px;border-color:#ffcb3d">
+  ov.innerHTML=`<div class="panel" style="max-width:540px;border-color:#ffcb3d">
     <button class="close-x" id="adm_close" aria-label="Close">×</button>
     <h1 style="color:#ffcb3d">Admin Panel</h1>
-    <div style="font-size:9px;color:#bcd">Active account: <b style="color:#ffcb3d">${currentUser}</b></div>
+    <div style="font-size:9px;color:#bcd">Active account: <b style="color:#ffcb3d">${currentUser}</b> · Partner: <b style="color:#ff77ff">${partner.n}</b></div>
     <div class="row">
       <button id="adm_coins" style="border-color:#ffcb3d">+100,000 Coins</button>
       <button id="adm_gems" style="border-color:#e879f9">+300 EV Gems</button>
       <button id="adm_reg" style="border-color:#5f8">Unlock All Regions</button>
       <button id="adm_pulls" style="border-color:#5ff">+400 Gacha Pulls</button>
       <button id="adm_inv" style="border-color:${S.adminInvincible?'#5f8':'#f66'}">Invincibility: ${S.adminInvincible?'MAX Lv.5 ON':'OFF'}</button>
+      <button id="adm_os" style="border-color:${S.adminOneShot&&isSDMM?'#ff77ff':'#889'}">ONE SHOT: ${S.adminOneShot&&isSDMM?'MAX Lv.5 ON':isSDMM?'OFF':'Mewtwo SMD Only'}</button>
     </div>
     ${G&&(prevState==='play'||prevState==='pause')?`<div class="row">
       <button id="adm_lvl" style="border-color:#ffcb3d">Force Level Up</button>
@@ -681,6 +688,11 @@ function openAdminPanel(){
   q('adm_inv').onclick=()=>{
     S.adminInvincible=!S.adminInvincible;
     if(G){if(S.adminInvincible)G.mv.invincibility=5;else delete G.mv.invincibility}
+    sv();openAdminPanel();
+  };
+  q('adm_os').onclick=()=>{
+    S.adminOneShot=!S.adminOneShot;
+    if(G){if(canUseOneShot())G.mv.one_shot=5;else delete G.mv.one_shot}
     sv();openAdminPanel();
   };
   if(q('adm_lvl'))q('adm_lvl').onclick=()=>{G.xp=0;G.lv++;G.need=Math.round(G.need*1.35+3);lvlUp()};
@@ -978,6 +990,7 @@ function start(i,gauntlet=false){
   if(formIsDemon(p.f))mv[MVK[(p.id+2)%4]]=1;
   for(const tmKey of pTMs(i))if(MV[tmKey]&&!MV[tmKey].adminOnly&&!mv[tmKey])mv[tmKey]=1;
   if(canUseAdminInvincibility())mv.invincibility=5;
+  if(canUseOneShot())mv.one_shot=5;
   const dmgMul=[1,1.08,1.16,1.25,1.4,1.9,1.7,2.8,3.2,4.2,5.5][p.r]*(1+iv.atk*.005+ev.atk*.001+(mast-1)*.05);
   const rm=regionDiffMul(selReg),rewMul=regionRewardMul(selReg),items=pEq(i).slice(0,maxItemSlots(i));
   G={t:0,combatTime:0,x:0,y:0,hp:mh,max:mh,sp:150*(1+.05*u.sp+iv.spe*.003+ev.spe*.001)*(items.includes('choice_scarf')?1.35:1),mg:65*(items.includes('smooth_rock')?1.2:1),xp:0,need:5,lv:1,kills:0,dmgDealt:0,rerolls:2,passives:{},mv,cd:{},en:[],sh:[],gm:[],ch:[],ct:5,rifts:[],nextRift:180,riftAlert:null,inRift:0,riftReturn:null,riftArena:null,riftBossAlive:0,fx:[],st:0,hit:0,ang:0,boss:0,dm:(1+.1*u.dm)*dmgMul*(items.includes('choice_band')?1.4:1)*(items.includes('life_orb')?1.3:1),ls:formIsDemon(p.f),items,sashCd:0,balloonReady:1,moving:0,reg:selReg,rm,rewMul,judge:0,arceus:null,arena:null,abt:0,gauntlet,prepTime:gauntlet?360:0,wave:1,pendingChestLevelUp:0,autoGoal:{type:null,x:0,y:0,ttl:0}};
@@ -1017,9 +1030,11 @@ function dead(){
   q('r').onclick=()=>start(sel,G.gauntlet);q('m').onclick=()=>menu();
 }
 function hitE(e,d){
-  if(e.A){e.f=.1;G.fx.push({x:e.x,y:e.y-10,t:.45,s:'0'});return}
+  const oneShot=canUseOneShot();
+  if(e.A&&!oneShot){e.f=.1;G.fx.push({x:e.x,y:e.y-10,t:.45,s:'0'});return}
   let mult=G.dm;if(hasItem('expert_belt')&&(e.b||e.riftBoss||e.titan))mult*=1.25;if(hasItem('muscle_band')&&G.moving)mult*=1.2;if(hasItem('wise_glasses')&&!G.moving)mult*=1.2;
-  d*=mult;e.hp-=d;G.dmgDealt+=d;e.f=.1;G.fx.push({x:e.x,y:e.y-10,t:.45,s:Math.round(d)});
+  d=oneShot?Math.max(d,e.hp,e.mh,999999999):d*mult;
+  e.hp-=d;G.dmgDealt+=d;e.f=.1;G.fx.push({x:e.x,y:e.y-10,t:.45,s:oneShot?'ONE SHOT':Math.round(d),col:oneShot?'#ff77ff':'#fff'});
   if(hasItem('shell_bell'))G.hp=Math.min(G.max,G.hp+d*0.05);if(hasItem('life_orb')&&G.hp>10&&!canUseAdminInvincibility())G.hp-=1.5;
   if(e.hp<=0&&!e.dd){
     e.dd=1;G.kills++;addMastery(sel,e.riftBoss?80:e.b?25:4);S.passXP+=e.riftBoss?45:e.b?15:1;
@@ -1034,6 +1049,7 @@ function hitE(e,d){
       G.gm.push({x:e.x,y:e.y,v:15,evGem:1});for(let k=0;k<8;k++){const ang=k*0.785;G.gm.push({x:e.x+Math.cos(ang)*26,y:e.y+Math.sin(ang)*26,v:12})}exitRift(true);
     }
     if(G.judge&&e.b&&!e.riftBoss){G.t+=5;recordRegionTime(G.reg,G.t,true);sv();G.fx.push({x:e.x,y:e.y-24,t:1.1,s:'+5s TIME!',col:'#ffcb3d'})}
+    if(e.A){G.arceus=null;G.fx.push({x:e.x,y:e.y-36,t:2.0,s:'ARCEUS VANQUISHED!',col:'#ff77ff'})}
     G.gm.push({x:e.x,y:e.y,v:e.riftBoss?15:e.b?10:1});
   }
 }
@@ -1057,7 +1073,9 @@ function openChest(c){
 }
 function update(dt){
   if(!isAdmin&&G.mv.invincibility)delete G.mv.invincibility;
+  if(!canUseOneShot()&&G.mv.one_shot)delete G.mv.one_shot;
   if(canUseAdminInvincibility()){G.mv.invincibility=5;G.hp=G.max}
+  if(canUseOneShot())G.mv.one_shot=5;
   G.combatTime=(G.combatTime||0)+dt;if(G.sashCd>0)G.sashCd=Math.max(0,G.sashCd-dt);
   if(hasItem('leftovers'))G.hp=Math.min(G.max,G.hp+G.max*0.015*dt);
   if(!G.judge){G.t+=dt;if(!G.gauntlet&&G.reg===1&&G.t>=300&&!isAutoUnlockedForRegion(1)){unlockAutoForRegion(1,'5:00 REACHED! AUTO PLAY UNLOCKED FOR KANTO!');syncAutoButton()}if(!G.gauntlet&&G.t>=1800){triggerJudgement();return}}
@@ -1081,7 +1099,7 @@ function update(dt){
   for(const e of G.en){
     const dx=G.x-e.x,dy=G.y-e.y,d=Math.hypot(dx,dy)||1,slow=hasItem('icy_rock')&&d<160?0.85:1;
     e.x+=dx/d*e.s*slow*dt;e.y+=dy/d*e.s*slow*dt;e.f-=dt;e.hc-=dt;
-    if(d<e.r+12&&G.hit<=0){if(canUseAdminInvincibility()){G.hit=.2;continue}if(hasItem('air_balloon')&&G.balloonReady){G.balloonReady=0;G.hit=.5;G.fx.push({x:G.x,y:G.y-20,t:.6,s:'BLOCKED!',col:'#5ff'});continue}let dmg=e.A?25:e.riftBoss?24:e.titan?22:e.b?18:7;if(hasItem('light_clay')&&G.hp>G.max*0.5)dmg*=0.85;if(hasItem('assault_vest'))dmg*=0.8;if(hasItem('heavy_boots'))dmg*=0.9;G.hp-=dmg;G.hit=.5;sfx(180,.08,'sawtooth');if(hasItem('rocky_helmet'))hitE(e,15)}
+    if(d<e.r+12&&G.hit<=0){if(canUseOneShot()){hitE(e,999999999);G.hit=.15;continue}if(canUseAdminInvincibility()){G.hit=.2;continue}if(hasItem('air_balloon')&&G.balloonReady){G.balloonReady=0;G.hit=.5;G.fx.push({x:G.x,y:G.y-20,t:.6,s:'BLOCKED!',col:'#5ff'});continue}let dmg=e.A?25:e.riftBoss?24:e.titan?22:e.b?18:7;if(hasItem('light_clay')&&G.hp>G.max*0.5)dmg*=0.85;if(hasItem('assault_vest'))dmg*=0.8;if(hasItem('heavy_boots'))dmg*=0.9;G.hp-=dmg;G.hit=.5;sfx(180,.08,'sawtooth');if(hasItem('rocky_helmet'))hitE(e,15)}
   }
   const cdMul=(hasItem('quick_claw')?0.8:1)*(G.mv.agility?Math.max(0.65,1-0.06*G.mv.agility):1);
   const cd=(k,t)=>{G.cd[k]=(G.cd[k]||0)-dt;if(G.cd[k]<=0){G.cd[k]=t*cdMul;return 1}};
@@ -1126,6 +1144,7 @@ function draw(){
   for(const f of G.fx){if(f.R){X.strokeStyle=f.sh?'rgba(85,255,255,'+f.t*2.2+')':'rgba(80,180,255,'+f.t*2.5+')';X.lineWidth=f.sh?7:4;X.beginPath();X.arc(f.x,f.y,f.R*(1-f.t/.38)+10,0,7);X.stroke()}else if(f.bolt){X.strokeStyle=f.sh?'#5ff':'#ff6';X.lineWidth=f.sh?6:4;X.beginPath();X.moveTo(f.x,f.y-280);X.lineTo(f.x,f.y);X.stroke()}else{X.fillStyle=f.col||'#fff';X.font='bold 18px monospace';X.fillText(f.s,f.x,f.y-(.45-f.t)*35)}}
   const pim=getImg(partner.sid,formIsShiny(partner.f)),psz=formIsMega(partner.f)?64:56;
   if(canUseAdminInvincibility()){X.strokeStyle='#ffcb3d';X.lineWidth=3;X.beginPath();X.arc(G.x,G.y,34,0,Math.PI*2);X.stroke()}
+  if(canUseOneShot()){X.strokeStyle='#ff77ff';X.lineWidth=2;X.beginPath();X.arc(G.x,G.y,40,0,Math.PI*2);X.stroke()}
   if(partner.f){X.fillStyle=formIsDemon(partner.f)?'rgba(220,20,20,.35)':formIsShiny(partner.f)?'rgba(80,255,255,.28)':'rgba(255,100,170,.3)';X.beginPath();X.arc(G.x,G.y,26,0,7);X.fill()}
   X.filter=formCanvasFilter(partner.f);
   drawSpriteOrFallback(pim,partner.sid,G.x,G.y,psz,'#ffcb3d');X.filter='none';X.restore();drawJoystick();
@@ -1134,10 +1153,10 @@ function hudUp(){
   const on=G&&state!=='menu'&&state!=='auth'&&state!=='dead';hud.style.display=on?'block':'none';ab.style.display=on?'block':'none';mb.style.display=on?'block':'none';if(!on)return;
   syncAutoButton();q('pe').src=spriteURL(partner.sid,formIsShiny(partner.f));q('pe').className=formClass(partner.f);
   q('lvb').textContent='Lv. '+G.lv;q('hn').textContent=partner.n;q('hf').style.width=Math.max(0,G.hp/G.max*100)+'%';q('ht').textContent=Math.max(0,Math.ceil(G.hp))+' / '+Math.round(G.max);
-  const slots=Object.keys(G.mv).filter(k=>!MV[k]?.adminOnly||isAdmin).slice(0,6);
+  const slots=Object.keys(G.mv).filter(k=>!MV[k]?.adminOnly||(isAdmin&&(k!=='one_shot'||canUseOneShot()))).slice(0,6);
   q('sl').innerHTML=slots.map(k=>`<b>${(MV[k]&&MV[k].ic)||'✨'}<small>${G.mv[k]}</small></b>`).join('');
   const elapsed=G.combatTime||0,dps=elapsed>0?Math.round((G.dmgDealt||0)/elapsed):0,itemIcons=(G.items||[]).map(k=>ITEMS[k]?ITEMS[k].ic:'').join(' ');
-  q('st').innerHTML=`DPS ${dps} · DMG x${G.dm.toFixed(2)} · SPD ${Math.round(G.sp)} · Items: ${itemIcons||'none'}${G.sashCd>0?` · Sash ${Math.ceil(G.sashCd)}s`:''}${canUseAdminInvincibility()?' · 👑 INVINCIBLE (MAX 5)':''}`;
+  q('st').innerHTML=`DPS ${dps} · DMG x${G.dm.toFixed(2)} · SPD ${Math.round(G.sp)} · Items: ${itemIcons||'none'}${G.sashCd>0?` · Sash ${Math.ceil(G.sashCd)}s`:''}${canUseAdminInvincibility()?' · 👑 INVINCIBLE (MAX 5)':''}${canUseOneShot()?' · 💀 ONE SHOT (MAX 5)':''}`;
   q('tm').textContent=fmt(G.t)+(G.judge?' ❄':'');
   const rgLabel=G.inRift?'RIFT ARENA · ':G.judge?'JUDGEMENT · ':G.gauntlet?(G.prepTime>0?`TITAN PREP ${fmt(G.prepTime)} · `:`TITAN W${G.wave} · `):RG[G.reg-1]+' · ';
   q('rg').innerHTML=`${rgLabel}×${G.rewMul}🪙 · ${evCrystalIcon(12)} ${S.evGems||0} · ☠ ${G.kills}`;
