@@ -209,6 +209,7 @@ const MV={
   agility:{n:'Agility',d:'[UPGRADE] +18% move speed & faster CDs',t:'universal',kind:'buff',ic:'💨',u:1},
   warden:{n:'Warden',d:'[UPGRADE] Shield ring + +30 max HP',t:'universal',kind:'buff',ic:'🛡️',u:1},
   swords_dance:{n:'Swords Dance',d:'[UPGRADE] +25% attack damage',t:'universal',kind:'buff',ic:'⚔️',u:1},
+  invincibility:{n:'Invincibility',d:'[ADMIN] Full invulnerability (Max Lv.5)',t:'admin',kind:'buff',ic:'👑',adminOnly:1},
   sshot:{n:'Starlight',d:'[SHINY] Piercing cyan stars',t:'shiny',kind:'shot',ic:'🌟',sh:1},
   sorbit:{n:'Prismatic Ring',d:'[SHINY] Wide spinning crystals',t:'shiny',kind:'orbit',ic:'💎',sh:1},
   spulse:{n:'Aurora Pulse',d:'[SHINY] Huge burst + knockback',t:'shiny',kind:'pulse',ic:'🌈',sh:1},
@@ -340,11 +341,13 @@ const defaultSave=()=>({
   tmBag:[],tmLearnedByPartner:{},
   gachaPulls:0,
   passXP:0,passClaimed:{},lastPassPull:'',reg:1,best:0,bestByReg:{},clearedByReg:{},
-  autoUnlockedByReg:{1:false}
+  autoUnlockedByReg:{1:false},
+  adminInvincible:true
 });
 let currentUser=null,isAdmin=false,S=defaultSave();
 let pickFilterForm='all',pickFilterGen=0,pickQuery='',adminPickAny=true;
 
+function canUseAdminInvincibility(){return !!(isAdmin&&S.adminInvincible)}
 function pUp(i){if(!S.upByPartner)S.upByPartner={};const u=S.upByPartner[i]||(S.upByPartner[i]={hp:0,dm:0,sp:0,xp:0,slots:0});if(typeof u.slots!=='number')u.slots=0;return u}
 function pIV(i){if(!S.ivByPartner)S.ivByPartner={};return S.ivByPartner[i]||(S.ivByPartner[i]={hp:(Math.random()*32)|0,atk:(Math.random()*32)|0,spe:(Math.random()*32)|0})}
 function pEV(i){if(!S.evByPartner)S.evByPartner={};return S.evByPartner[i]||(S.evByPartner[i]={hp:0,atk:0,spe:0})}
@@ -372,7 +375,7 @@ function hasItem(k){return (G&&G.items||[]).includes(k)}
 function addMastery(i,amt){const m=pMas(i),mul=hasItem('exp_share')?1.4:1;m.xp+=Math.round(amt*mul);while(m.xp>=m.lv*100){m.xp-=m.lv*100;m.lv++}}
 
 function isOffTypeTM(k,partnerObj){
-  const m=MV[k];if(!m||m.u||m.sh||m.combo||!m.cost)return false;
+  const m=MV[k];if(!m||m.adminOnly||m.u||m.sh||m.combo||!m.cost)return false;
   const types=getPartnerTypes(partnerObj.id);return !types.includes(m.t)&&k!==partnerObj.m;
 }
 function buyTM(k){
@@ -513,7 +516,7 @@ let activeRoomId=null;
 
 function sendFriendRequest(targetUser){
   if(!targetUser||targetUser===currentUser||targetUser===ADMIN_USER)return 'Invalid username.';const users=getUsers();if(!users[targetUser])return 'Trainer not found.';
-  const soc=getSocial();if(ensureArr(soc.friends,currentUser).includes(targetUser))return 'Already friends!';if(ensureArr(soc.requests,targetUser).includes(currentUser))return 'Request already sent.';
+  const soc=getSocial();if(ensureArr(soc.friends,currentUser).includes(targetUser))return 'Already friends!';if(ensureArr(soc.requests,targetUser).includes(targetUser))return 'Request already sent.';
   soc.requests[targetUser].push(currentUser);saveSocial(soc);return `Friend request sent to ${targetUser}!`;
 }
 function acceptFriendRequest(fromUser){
@@ -552,6 +555,7 @@ function loadAccountSave(user){
   if(!Array.isArray(S.itemsBag))S.itemsBag=[];if(!S.equippedByPartner)S.equippedByPartner={};
   if(!Array.isArray(S.tmBag))S.tmBag=[];if(!S.tmLearnedByPartner)S.tmLearnedByPartner={};
   if(!S.bestByReg)S.bestByReg={};if(!S.clearedByReg)S.clearedByReg={};if(!S.autoUnlockedByReg)S.autoUnlockedByReg={1:false};
+  if(typeof S.adminInvincible!=='boolean')S.adminInvincible=true;
   best=S.best||0;
 }
 const sv=()=>{if(!currentUser)return;try{localStorage.setItem('pokeloop_save_'+currentUser,JSON.stringify(S))}catch(e){}};
@@ -656,6 +660,7 @@ function openAdminPanel(){
       <button id="adm_gems" style="border-color:#e879f9">+300 EV Gems</button>
       <button id="adm_reg" style="border-color:#5f8">Unlock All Regions</button>
       <button id="adm_pulls" style="border-color:#5ff">+400 Gacha Pulls</button>
+      <button id="adm_inv" style="border-color:${S.adminInvincible?'#5f8':'#f66'}">Invincibility: ${S.adminInvincible?'MAX Lv.5 ON':'OFF'}</button>
     </div>
     ${G&&(prevState==='play'||prevState==='pause')?`<div class="row">
       <button id="adm_lvl" style="border-color:#ffcb3d">Force Level Up</button>
@@ -673,6 +678,11 @@ function openAdminPanel(){
   q('adm_gems').onclick=()=>{S.evGems=(S.evGems||0)+300;sv();openAdminPanel()};
   q('adm_reg').onclick=()=>{S.reg=9;for(let r=1;r<=9;r++)S.autoUnlockedByReg[r]=true;sv();openAdminPanel()};
   q('adm_pulls').onclick=()=>{S.gachaPulls=(S.gachaPulls||0)+400;sv();openAdminPanel()};
+  q('adm_inv').onclick=()=>{
+    S.adminInvincible=!S.adminInvincible;
+    if(G){if(S.adminInvincible)G.mv.invincibility=5;else delete G.mv.invincibility}
+    sv();openAdminPanel();
+  };
   if(q('adm_lvl'))q('adm_lvl').onclick=()=>{G.xp=0;G.lv++;G.need=Math.round(G.need*1.35+3);lvlUp()};
   if(q('adm_judge'))q('adm_judge').onclick=()=>{triggerJudgement()};
 }
@@ -947,7 +957,7 @@ function exitRift(won){
   else{G.riftAlert={text:'RIFT CLEARED! CLAIM YOUR EV GEM!',timer:3.5,x:G.x,y:G.y};sfx(784,.16,'triangle');setTimeout(()=>openCombineModal(),120)}
 }
 function openCombineModal(){
-  const keysList=Object.keys(G.mv).filter(k=>MV[k]&&MV[k].kind!=='buff');if(keysList.length<2)return;
+  const keysList=Object.keys(G.mv).filter(k=>MV[k]&&MV[k].kind!=='buff'&&!MV[k].adminOnly);if(keysList.length<2)return;
   state='combine';ov.className='';let selA=null;
   const render=()=>{
     ov.innerHTML=`<div class="panel"><h1>Combine Moves!</h1><div style="font-size:9px;color:#e9d5ff">Rift cleared! Pick 2 moves to fuse into 1 stronger combo move:</div><div class="row">`+keysList.map(k=>{const m=MV[k],picked=selA===k;return `<button class="card combo" data-cm="${k}" style="width:auto;min-width:160px;border-color:${picked?'#ffcb3d':'#c084fc'}"><i>${m.ic}</i><span><strong>${m.n}</strong> Lv.${G.mv[k]}<br><small>${m.d}</small></span></button>`}).join('')+`</div><button id="cm_skip" style="border-color:#777">Skip</button></div>`;
@@ -966,7 +976,8 @@ function start(i,gauntlet=false){
   const mv={[p.m]:1};
   if(formIsMega(p.f)||formIsDemon(p.f))mv[p.id===150?'psychic':MVK[(p.id+1)%4]]=1;
   if(formIsDemon(p.f))mv[MVK[(p.id+2)%4]]=1;
-  for(const tmKey of pTMs(i))if(MV[tmKey]&&!mv[tmKey])mv[tmKey]=1;
+  for(const tmKey of pTMs(i))if(MV[tmKey]&&!MV[tmKey].adminOnly&&!mv[tmKey])mv[tmKey]=1;
+  if(canUseAdminInvincibility())mv.invincibility=5;
   const dmgMul=[1,1.08,1.16,1.25,1.4,1.9,1.7,2.8,3.2,4.2,5.5][p.r]*(1+iv.atk*.005+ev.atk*.001+(mast-1)*.05);
   const rm=regionDiffMul(selReg),rewMul=regionRewardMul(selReg),items=pEq(i).slice(0,maxItemSlots(i));
   G={t:0,combatTime:0,x:0,y:0,hp:mh,max:mh,sp:150*(1+.05*u.sp+iv.spe*.003+ev.spe*.001)*(items.includes('choice_scarf')?1.35:1),mg:65*(items.includes('smooth_rock')?1.2:1),xp:0,need:5,lv:1,kills:0,dmgDealt:0,rerolls:2,passives:{},mv,cd:{},en:[],sh:[],gm:[],ch:[],ct:5,rifts:[],nextRift:180,riftAlert:null,inRift:0,riftReturn:null,riftArena:null,riftBossAlive:0,fx:[],st:0,hit:0,ang:0,boss:0,dm:(1+.1*u.dm)*dmgMul*(items.includes('choice_band')?1.4:1)*(items.includes('life_orb')?1.3:1),ls:formIsDemon(p.f),items,sashCd:0,balloonReady:1,moving:0,reg:selReg,rm,rewMul,judge:0,arceus:null,arena:null,abt:0,gauntlet,prepTime:gauntlet?360:0,wave:1,pendingChestLevelUp:0,autoGoal:{type:null,x:0,y:0,ttl:0}};
@@ -987,7 +998,7 @@ function triggerJudgement(){
 }
 function lvlUp(){
   state='lv';const o=[],full=Object.keys(G.mv).length>=6,pTypes=getPartnerTypes(partner.id),locked=hasItem('choice_band');
-  for(const k in MV){const m=MV[k];if(m.combo||(m.sh&&!formIsShiny(partner.f))||(locked&&!G.mv[k]))continue;if(!(m.u||m.sh||pTypes.includes(m.t)||k===partner.m))continue;if((G.mv[k]||0)<5&&(!full||G.mv[k]))o.push({t:'m',k,n:m.n+' '+((G.mv[k]||0)+1),d:m.d,sh:m.sh,ic:m.ic})}
+  for(const k in MV){const m=MV[k];if(m.adminOnly)continue;if(m.combo||(m.sh&&!formIsShiny(partner.f))||(locked&&!G.mv[k]))continue;if(!(m.u||m.sh||pTypes.includes(m.t)||k===partner.m))continue;if((G.mv[k]||0)<5&&(!full||G.mv[k]))o.push({t:'m',k,n:m.n+' '+((G.mv[k]||0)+1),d:m.d,sh:m.sh,ic:m.ic})}
   PS.forEach(p=>o.push({t:'p',k:p.k,n:p.n,d:p.d,ic:IC[p.k]}));
   G.opts=o.sort(()=>Math.random()-.5).slice(0,3);ov.className='';
   ov.innerHTML=`<div class="panel"><h1>Level ${G.lv}!</h1>`+G.opts.map((o,i)=>`<button class="card ${o.sh?'shiny':o.t==='m'?'gold':''}" data-i="${i}"><i>${o.ic}</i><span><strong>${o.n}</strong><br><small>${o.d}</small></span></button>`).join('')+`<div class="row"><button id="rr" ${G.rerolls?'':'disabled'}>Reroll (${G.rerolls})</button></div></div>`;
@@ -996,7 +1007,7 @@ function lvlUp(){
 }
 function pick(i){
   const o=G.opts[i];if(!o)return;
-  if(o.t==='m'){G.mv[o.k]=(G.mv[o.k]||0)+1;if(o.k==='agility')G.sp*=1.18;else if(o.k==='warden'){G.max+=30;G.hp=Math.min(G.max,G.hp+30)}else if(o.k==='swords_dance')G.dm*=1.25}
+  if(o.t==='m'){if(MV[o.k]&&MV[o.k].adminOnly&&!isAdmin)return;G.mv[o.k]=(G.mv[o.k]||0)+1;if(o.k==='agility')G.sp*=1.18;else if(o.k==='warden'){G.max+=30;G.hp=Math.min(G.max,G.hp+30)}else if(o.k==='swords_dance')G.dm*=1.25}
   else{G.passives[o.k]=(G.passives[o.k]||0)+1;if(o.k==='sp')G.sp*=1.12;else if(o.k==='mg')G.mg+=35;else if(o.k==='hp'){G.max+=25;G.hp=Math.min(G.max,G.hp+25)}else G.hp=Math.min(G.max,G.hp+G.max*.4)}
   ov.className='h';state='play';sfx(720,.08);
 }
@@ -1009,7 +1020,7 @@ function hitE(e,d){
   if(e.A){e.f=.1;G.fx.push({x:e.x,y:e.y-10,t:.45,s:'0'});return}
   let mult=G.dm;if(hasItem('expert_belt')&&(e.b||e.riftBoss||e.titan))mult*=1.25;if(hasItem('muscle_band')&&G.moving)mult*=1.2;if(hasItem('wise_glasses')&&!G.moving)mult*=1.2;
   d*=mult;e.hp-=d;G.dmgDealt+=d;e.f=.1;G.fx.push({x:e.x,y:e.y-10,t:.45,s:Math.round(d)});
-  if(hasItem('shell_bell'))G.hp=Math.min(G.max,G.hp+d*0.05);if(hasItem('life_orb')&&G.hp>10)G.hp-=1.5;
+  if(hasItem('shell_bell'))G.hp=Math.min(G.max,G.hp+d*0.05);if(hasItem('life_orb')&&G.hp>10&&!canUseAdminInvincibility())G.hp-=1.5;
   if(e.hp<=0&&!e.dd){
     e.dd=1;G.kills++;addMastery(sel,e.riftBoss?80:e.b?25:4);S.passXP+=e.riftBoss?45:e.b?15:1;
     if(G.ls)G.hp=Math.min(G.max,G.hp+2);
@@ -1045,6 +1056,8 @@ function openChest(c){
   if(isBig||Math.random()<0.7){G.xp=G.need;G.pendingChestLevelUp=1;G.fx.push({x:c.x,y:c.y-28,t:1.2,s:'LEVEL UP!',col:'#ffcb3d'})}
 }
 function update(dt){
+  if(!isAdmin&&G.mv.invincibility)delete G.mv.invincibility;
+  if(canUseAdminInvincibility()){G.mv.invincibility=5;G.hp=G.max}
   G.combatTime=(G.combatTime||0)+dt;if(G.sashCd>0)G.sashCd=Math.max(0,G.sashCd-dt);
   if(hasItem('leftovers'))G.hp=Math.min(G.max,G.hp+G.max*0.015*dt);
   if(!G.judge){G.t+=dt;if(!G.gauntlet&&G.reg===1&&G.t>=300&&!isAutoUnlockedForRegion(1)){unlockAutoForRegion(1,'5:00 REACHED! AUTO PLAY UNLOCKED FOR KANTO!');syncAutoButton()}if(!G.gauntlet&&G.t>=1800){triggerJudgement();return}}
@@ -1068,7 +1081,7 @@ function update(dt){
   for(const e of G.en){
     const dx=G.x-e.x,dy=G.y-e.y,d=Math.hypot(dx,dy)||1,slow=hasItem('icy_rock')&&d<160?0.85:1;
     e.x+=dx/d*e.s*slow*dt;e.y+=dy/d*e.s*slow*dt;e.f-=dt;e.hc-=dt;
-    if(d<e.r+12&&G.hit<=0){if(hasItem('air_balloon')&&G.balloonReady){G.balloonReady=0;G.hit=.5;G.fx.push({x:G.x,y:G.y-20,t:.6,s:'BLOCKED!',col:'#5ff'});continue}let dmg=e.A?25:e.riftBoss?24:e.titan?22:e.b?18:7;if(hasItem('light_clay')&&G.hp>G.max*0.5)dmg*=0.85;if(hasItem('assault_vest'))dmg*=0.8;if(hasItem('heavy_boots'))dmg*=0.9;G.hp-=dmg;G.hit=.5;sfx(180,.08,'sawtooth');if(hasItem('rocky_helmet'))hitE(e,15)}
+    if(d<e.r+12&&G.hit<=0){if(canUseAdminInvincibility()){G.hit=.2;continue}if(hasItem('air_balloon')&&G.balloonReady){G.balloonReady=0;G.hit=.5;G.fx.push({x:G.x,y:G.y-20,t:.6,s:'BLOCKED!',col:'#5ff'});continue}let dmg=e.A?25:e.riftBoss?24:e.titan?22:e.b?18:7;if(hasItem('light_clay')&&G.hp>G.max*0.5)dmg*=0.85;if(hasItem('assault_vest'))dmg*=0.8;if(hasItem('heavy_boots'))dmg*=0.9;G.hp-=dmg;G.hit=.5;sfx(180,.08,'sawtooth');if(hasItem('rocky_helmet'))hitE(e,15)}
   }
   const cdMul=(hasItem('quick_claw')?0.8:1)*(G.mv.agility?Math.max(0.65,1-0.06*G.mv.agility):1);
   const cd=(k,t)=>{G.cd[k]=(G.cd[k]||0)-dt;if(G.cd[k]<=0){G.cd[k]=t*cdMul;return 1}};
@@ -1088,7 +1101,7 @@ function update(dt){
   if(lootQueue.length&&state==='play'){openLootModal();return}
   if(G.pendingChestLevelUp){G.pendingChestLevelUp=0;G.xp=0;G.lv++;G.need=Math.round(G.need*1.35+3);lvlUp();return}
   if(G.xp>=G.need){G.xp-=G.need;G.lv++;G.need=Math.round(G.need*1.35+3);lvlUp()}
-  if(G.hp<=0){if(hasItem('focus_sash')&&G.sashCd<=0){G.hp=1;G.sashCd=60;G.hit=1.2;G.fx.push({x:G.x,y:G.y-28,t:1.2,s:'FOCUS SASH!',col:'#ffcb3d'})}else if(G.inRift)exitRift(false);else dead()}
+  if(G.hp<=0){if(canUseAdminInvincibility()){G.hp=G.max}else if(hasItem('focus_sash')&&G.sashCd<=0){G.hp=1;G.sashCd=60;G.hit=1.2;G.fx.push({x:G.x,y:G.y-28,t:1.2,s:'FOCUS SASH!',col:'#ffcb3d'})}else if(G.inRift)exitRift(false);else dead()}
 }
 function drawTree(tx,ty){X.fillStyle='rgba(0,0,0,.28)';X.beginPath();X.ellipse(tx,ty+16,18,7,0,0,7);X.fill();X.fillStyle='#5c3a21';X.fillRect(tx-5,ty,10,16);X.fillStyle='#1f5a2e';X.beginPath();X.arc(tx,ty-8,18,0,7);X.fill();X.fillStyle='#2f7d3a';X.beginPath();X.arc(tx-8,ty-4,12,0,7);X.arc(tx+8,ty-4,12,0,7);X.arc(tx,ty-14,13,0,7);X.fill();X.fillStyle='#4aa34e';X.beginPath();X.arc(tx-4,ty-14,7,0,7);X.fill()}
 function drawChest(c){const s=c.small?0.72:1,pct=Math.min(1,c.prog/BIG_CHEST_HOLD),y=c.y+Math.sin(c.bob)*2;X.fillStyle='rgba(0,0,0,.3)';X.beginPath();X.ellipse(c.x,c.y+12*s,13*s,5*s,0,0,7);X.fill();X.fillStyle=c.small?'#6d4c2f':'#8a5219';X.fillRect(c.x-11*s,y-6*s,22*s,16*s);X.fillStyle=c.small?'#9b6b3e':'#b86d23';X.fillRect(c.x-12*s,y-10*s,24*s,7*s);X.fillStyle=c.small?'#5ff':'#ffcb3d';X.fillRect(c.x-11*s,y-4*s,22*s,2*s);X.fillRect(c.x-3*s,y-6*s,6*s,7*s);X.strokeStyle='#2b1808';X.lineWidth=1.5;X.strokeRect(c.x-11*s,y-9*s,22*s,19*s);if(c.small&&c.hp>0){X.fillStyle='#000a';X.fillRect(c.x-11,y-16,22,3);X.fillStyle='#5ff';X.fillRect(c.x-11,y-16,22*(c.hp/2),3)}else if(!c.small){const ringR=24*s;X.save();X.beginPath();X.arc(c.x,y,ringR,0,Math.PI*2);X.strokeStyle='rgba(255,203,61,.25)';X.lineWidth=4;X.stroke();if(pct>0){X.beginPath();X.moveTo(c.x,y);X.arc(c.x,y,ringR-2,-Math.PI/2,-Math.PI/2+Math.PI*2*pct);X.closePath();X.fillStyle='rgba(255,203,61,.22)';X.fill();X.beginPath();X.arc(c.x,y,ringR,-Math.PI/2,-Math.PI/2+Math.PI*2*pct);X.strokeStyle='#ffcb3d';X.lineWidth=4;X.stroke()}X.restore()}}
@@ -1112,6 +1125,7 @@ function draw(){
   for(const k in G.mv){const m=MV[k];if(m&&m.kind==='orbit'){const n=G.mv[k]+1+(hasItem('loaded_dice')?1:0),rad=m.sh?95:75;X.fillStyle=m.sh?'#5ff':'#6d6';for(let i=0;i<n;i++){const a=G.ang+i*6.283/n;X.beginPath();X.arc(G.x+Math.cos(a)*rad,G.y+Math.sin(a)*rad,9,0,7);X.fill()}}}
   for(const f of G.fx){if(f.R){X.strokeStyle=f.sh?'rgba(85,255,255,'+f.t*2.2+')':'rgba(80,180,255,'+f.t*2.5+')';X.lineWidth=f.sh?7:4;X.beginPath();X.arc(f.x,f.y,f.R*(1-f.t/.38)+10,0,7);X.stroke()}else if(f.bolt){X.strokeStyle=f.sh?'#5ff':'#ff6';X.lineWidth=f.sh?6:4;X.beginPath();X.moveTo(f.x,f.y-280);X.lineTo(f.x,f.y);X.stroke()}else{X.fillStyle=f.col||'#fff';X.font='bold 18px monospace';X.fillText(f.s,f.x,f.y-(.45-f.t)*35)}}
   const pim=getImg(partner.sid,formIsShiny(partner.f)),psz=formIsMega(partner.f)?64:56;
+  if(canUseAdminInvincibility()){X.strokeStyle='#ffcb3d';X.lineWidth=3;X.beginPath();X.arc(G.x,G.y,34,0,Math.PI*2);X.stroke()}
   if(partner.f){X.fillStyle=formIsDemon(partner.f)?'rgba(220,20,20,.35)':formIsShiny(partner.f)?'rgba(80,255,255,.28)':'rgba(255,100,170,.3)';X.beginPath();X.arc(G.x,G.y,26,0,7);X.fill()}
   X.filter=formCanvasFilter(partner.f);
   drawSpriteOrFallback(pim,partner.sid,G.x,G.y,psz,'#ffcb3d');X.filter='none';X.restore();drawJoystick();
@@ -1120,9 +1134,10 @@ function hudUp(){
   const on=G&&state!=='menu'&&state!=='auth'&&state!=='dead';hud.style.display=on?'block':'none';ab.style.display=on?'block':'none';mb.style.display=on?'block':'none';if(!on)return;
   syncAutoButton();q('pe').src=spriteURL(partner.sid,formIsShiny(partner.f));q('pe').className=formClass(partner.f);
   q('lvb').textContent='Lv. '+G.lv;q('hn').textContent=partner.n;q('hf').style.width=Math.max(0,G.hp/G.max*100)+'%';q('ht').textContent=Math.max(0,Math.ceil(G.hp))+' / '+Math.round(G.max);
-  q('sl').innerHTML=Object.keys(G.mv).slice(0,6).map(k=>`<b>${(MV[k]&&MV[k].ic)||'✨'}<small>${G.mv[k]}</small></b>`).join('');
+  const slots=Object.keys(G.mv).filter(k=>!MV[k]?.adminOnly||isAdmin).slice(0,6);
+  q('sl').innerHTML=slots.map(k=>`<b>${(MV[k]&&MV[k].ic)||'✨'}<small>${G.mv[k]}</small></b>`).join('');
   const elapsed=G.combatTime||0,dps=elapsed>0?Math.round((G.dmgDealt||0)/elapsed):0,itemIcons=(G.items||[]).map(k=>ITEMS[k]?ITEMS[k].ic:'').join(' ');
-  q('st').innerHTML=`DPS ${dps} · DMG x${G.dm.toFixed(2)} · SPD ${Math.round(G.sp)} · Items: ${itemIcons||'none'}${G.sashCd>0?` · Sash ${Math.ceil(G.sashCd)}s`:''}`;
+  q('st').innerHTML=`DPS ${dps} · DMG x${G.dm.toFixed(2)} · SPD ${Math.round(G.sp)} · Items: ${itemIcons||'none'}${G.sashCd>0?` · Sash ${Math.ceil(G.sashCd)}s`:''}${canUseAdminInvincibility()?' · 👑 INVINCIBLE (MAX 5)':''}`;
   q('tm').textContent=fmt(G.t)+(G.judge?' ❄':'');
   const rgLabel=G.inRift?'RIFT ARENA · ':G.judge?'JUDGEMENT · ':G.gauntlet?(G.prepTime>0?`TITAN PREP ${fmt(G.prepTime)} · `:`TITAN W${G.wave} · `):RG[G.reg-1]+' · ';
   q('rg').innerHTML=`${rgLabel}×${G.rewMul}🪙 · ${evCrystalIcon(12)} ${S.evGems||0} · ☠ ${G.kills}`;
