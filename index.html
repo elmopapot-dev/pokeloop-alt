@@ -39,6 +39,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 button b{display:block;font-size:24px}
 input.inp{background:#0b0d1a;color:var(--fg);border:2px solid #59f;padding:10px 12px;font-family:inherit;font-size:10px;width:100%;max-width:280px;box-sizing:border-box;outline:none}
 input.inp:focus{border-color:var(--ac)}
+#adminTopBtn{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:10px;min-width:0;min-height:36px;padding:6px 10px;font-size:9px;border-color:#ffcb3d;background:#261a08;color:#ffcb3d;z-index:20}
 #ab,#mb{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));min-width:0;padding:6px 10px;font-size:10px;z-index:10}
 #ab{right:10px}
 #mb{right:112px}
@@ -74,7 +75,7 @@ input.inp:focus{border-color:var(--ac)}
 .pity-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;width:100%}
 #hud{position:fixed;inset:0;pointer-events:none;display:none;font-family:system-ui,sans-serif;font-size:11px}
 #xb{position:absolute;top:0;left:0;height:4px;background:#5df}
-#hl{position:absolute;left:8px;top:calc(10px + env(safe-area-inset-top,0px));width:min(430px,64vw);display:flex;flex-direction:column;gap:6px}
+#hl{position:absolute;left:8px;top:calc(52px + env(safe-area-inset-top,0px));width:min(430px,64vw);display:flex;flex-direction:column;gap:6px}
 #hp1,#st{background:#05060be6;border-radius:14px;padding:8px;display:flex;gap:10px}
 #st{flex-wrap:wrap;color:#cde;font-size:10px;align-items:center}
 #pt{width:56px;height:56px;border-radius:50%;border:3px solid #223;display:grid;place-items:center;position:relative;flex:none;overflow:hidden}
@@ -95,6 +96,7 @@ input.inp:focus{border-color:var(--ac)}
 }
 </style></head><body>
 <canvas id="c"></canvas>
+<button id="adminTopBtn">Admin Account</button>
 <button id="mb">♪ Off</button>
 <button id="ab">Auto: off</button>
 <div id="hud">
@@ -110,9 +112,11 @@ input.inp:focus{border-color:var(--ac)}
 </div>
 <div id="ov"></div>
 <script>
-const C=document.getElementById('c'),X=C.getContext('2d'),ov=document.getElementById('ov'),ab=document.getElementById('ab'),mb=document.getElementById('mb'),hud=document.getElementById('hud');
+const C=document.getElementById('c'),X=C.getContext('2d'),ov=document.getElementById('ov'),ab=document.getElementById('ab'),mb=document.getElementById('mb'),hud=document.getElementById('hud'),adminTopBtn=document.getElementById('adminTopBtn');
 const q=id=>document.getElementById(id);
 const BIG_CHEST_HOLD=2.6;
+const ADMIN_USER='admin';
+const ADMIN_PASS_HASH=simpleHash('arceus');
 let W,H,Z=1;const PX=2;
 function rs(){Z=Math.max(1,Math.min(innerWidth/760,innerHeight/380));W=innerWidth/Z;H=innerHeight/Z;C.width=Math.ceil(innerWidth/PX);C.height=Math.ceil(innerHeight/PX)}
 addEventListener('resize',rs);rs();
@@ -308,7 +312,7 @@ const defaultSave=()=>({
   passXP:0,passClaimed:{},lastPassPull:'',reg:1,best:0,bestByReg:{},clearedByReg:{},
   autoUnlockedByReg:{1:false}
 });
-let currentUser=null,S=defaultSave();
+let currentUser=null,isAdmin=false,S=defaultSave();
 
 function pUp(i){if(!S.upByPartner)S.upByPartner={};const u=S.upByPartner[i]||(S.upByPartner[i]={hp:0,dm:0,sp:0,xp:0,slots:0});if(typeof u.slots!=='number')u.slots=0;return u}
 function pIV(i){if(!S.ivByPartner)S.ivByPartner={};return S.ivByPartner[i]||(S.ivByPartner[i]={hp:(Math.random()*32)|0,atk:(Math.random()*32)|0,spe:(Math.random()*32)|0})}
@@ -473,12 +477,12 @@ function saveUsers(u){try{localStorage.setItem('pokeloop_users',JSON.stringify(u
 const SOCIAL_KEY='pokeloop_social';
 function getSocial(){try{return JSON.parse(localStorage.getItem(SOCIAL_KEY)||'{"friends":{},"requests":{},"invites":{},"rooms":{}}')}catch(e){return {friends:{},requests:{},invites:{},rooms:{}}}}
 function saveSocial(data){try{localStorage.setItem(SOCIAL_KEY,JSON.stringify(data))}catch(e){}}
-function getUserList(){return Object.keys(getUsers())}
+function getUserList(){return Object.keys(getUsers()).filter(u=>u!==ADMIN_USER)}
 function ensureArr(obj,k){if(!obj[k])obj[k]=[];return obj[k]}
 let activeRoomId=null;
 
 function sendFriendRequest(targetUser){
-  if(!targetUser||targetUser===currentUser)return 'Invalid username.';const users=getUsers();if(!users[targetUser])return 'Trainer not found.';
+  if(!targetUser||targetUser===currentUser||targetUser===ADMIN_USER)return 'Invalid username.';const users=getUsers();if(!users[targetUser])return 'Trainer not found.';
   const soc=getSocial();if(ensureArr(soc.friends,currentUser).includes(targetUser))return 'Already friends!';if(ensureArr(soc.requests,targetUser).includes(currentUser))return 'Request already sent.';
   soc.requests[targetUser].push(currentUser);saveSocial(soc);return `Friend request sent to ${targetUser}!`;
 }
@@ -525,6 +529,15 @@ const sv=()=>{if(!currentUser)return;try{localStorage.setItem('pokeloop_save_'+c
 const UP=[{k:'hp',i:'❤',n:'Vitality'},{k:'dm',i:'⚔',n:'Power'},{k:'sp',i:'👟',n:'Agility'},{k:'xp',i:'✨',n:'Wisdom'},{k:'slots',i:'🎒',n:'Item Slots'}];
 let best=S.best,sel=24,selReg=1,dexTab='base',cg=1,gGen=1,gmsg='';
 let auto=false,state='menu',G,keys={},joy=null,partner=PARTNERS[24];
+
+function syncAdminTopButton(){
+  adminTopBtn.textContent=isAdmin?'Admin Panel':'Admin Account';
+  adminTopBtn.style.display='block';
+}
+adminTopBtn.onclick=()=>{
+  if(isAdmin){openAdminPanel();return}
+  adminLoginScreen();
+};
 
 function syncAutoButton(){
   if(G&&(G.gauntlet||G.judge)){auto=false;ab.disabled=true;ab.textContent=G.judge?'Auto: banned':'Auto: locked';return}
@@ -574,23 +587,79 @@ function pullOne(gen){
   return `<div style="color:${RC[ra]}">[G${gen} ${RG[gen-1]}] #${p.id} ${p.n} — ${tag}</div>`;
 }
 
+function adminLoginScreen(msg=''){
+  state='auth';ov.className='title';syncAdminTopButton();
+  ov.innerHTML=`<div class="panel" style="max-width:420px;border-color:#ffcb3d">
+    <h1 style="color:#ffcb3d">Admin Account</h1>
+    <div style="font-size:9px;color:#ffe4a0;line-height:1.6">Enter admin credentials here. The admin account cannot be used in regular Log In or Sign Up.</div>
+    <input class="inp" id="adu" placeholder="Admin username" autocomplete="off">
+    <input class="inp" id="adp" type="password" placeholder="Admin password" autocomplete="off">
+    ${msg?`<div style="color:#f66;font-size:9px">${msg}</div>`:''}
+    <div class="row">
+      <button class="go" id="adsub" style="padding:10px 24px;font-size:11px">Enter Admin</button>
+      <button id="adbk" style="border-color:#777;font-size:9px;min-height:34px;padding:6px 10px">Back</button>
+    </div>
+  </div>`;
+  q('adbk').onclick=()=>currentUser?menu():title();
+  q('adsub').onclick=()=>{
+    const u=q('adu').value.trim().toLowerCase(),p=q('adp').value;
+    if(u!==ADMIN_USER||simpleHash(p)!==ADMIN_PASS_HASH)return adminLoginScreen('Invalid admin credentials.');
+    currentUser=ADMIN_USER;isAdmin=true;loadAccountSave(ADMIN_USER);syncAdminTopButton();menu();
+  };
+}
+
+function openAdminPanel(){
+  if(!isAdmin)return;
+  const prevState=state;
+  state='admin';ov.className='';
+  ov.innerHTML=`<div class="panel" style="max-width:520px;border-color:#ffcb3d">
+    <button class="close-x" id="adm_close" aria-label="Close">×</button>
+    <h1 style="color:#ffcb3d">Admin Panel</h1>
+    <div style="font-size:9px;color:#bcd">Active account: <b style="color:#ffcb3d">${currentUser}</b></div>
+    <div class="row">
+      <button id="adm_coins" style="border-color:#ffcb3d">+100,000 Coins</button>
+      <button id="adm_gems" style="border-color:#e879f9">+300 EV Gems</button>
+      <button id="adm_reg" style="border-color:#5f8">Unlock All Regions</button>
+      <button id="adm_pulls" style="border-color:#5ff">+400 Gacha Pulls</button>
+    </div>
+    ${G&&(prevState==='play'||prevState==='pause')?`<div class="row">
+      <button id="adm_lvl" style="border-color:#ffcb3d">Force Level Up</button>
+      <button id="adm_judge" style="border-color:#f6a">Trigger Arceus Judgement</button>
+    </div>`:''}
+    <button id="adm_done" style="border-color:#59f">Close</button>
+  </div>`;
+  const close=()=>{
+    if(G&&(prevState==='play'||prevState==='pause')){ov.className='h';state='play'}
+    else menu();
+  };
+  q('adm_close').onclick=close;
+  q('adm_done').onclick=close;
+  q('adm_coins').onclick=()=>{S.coins+=100000;sv();openAdminPanel()};
+  q('adm_gems').onclick=()=>{S.evGems=(S.evGems||0)+300;sv();openAdminPanel()};
+  q('adm_reg').onclick=()=>{S.reg=9;for(let r=1;r<=9;r++)S.autoUnlockedByReg[r]=true;sv();openAdminPanel()};
+  q('adm_pulls').onclick=()=>{S.gachaPulls=(S.gachaPulls||0)+400;sv();openAdminPanel()};
+  if(q('adm_lvl'))q('adm_lvl').onclick=()=>{G.xp=0;G.lv++;G.need=Math.round(G.need*1.35+3);lvlUp()};
+  if(q('adm_judge'))q('adm_judge').onclick=()=>{triggerJudgement()};
+}
+
 function title(){
-  state='menu';ov.className='title';
+  state='menu';ov.className='title';syncAdminTopButton();
   const garland=`<div class="lights">${'<i></i>'.repeat(18)}</div>`;
   ov.innerHTML=garland+`<div class="logo">PokéLoop</div><div class="sub">1025 EDITION</div><div>All 1,025 Pokémon · Megas · Shinies · 2/3-Item Charms · 400-Pull Pity</div><button class="go" id="ps">Press to start</button>`;
   q('ps').onclick=()=>authScreen('login');
 }
 
 function authScreen(mode='login',msg=''){
-  state='auth';ov.className='title';const isLogin=mode==='login';
+  state='auth';ov.className='title';syncAdminTopButton();const isLogin=mode==='login';
   ov.innerHTML=`<div class="panel" style="max-width:420px"><h1>${isLogin?'Log In':'Sign Up'}</h1><div style="font-size:9px;color:#ccd;line-height:1.6">${isLogin?'Enter your trainer account to load your saved progress.':'Create a new trainer account to save your progress.'}</div><input class="inp" id="au" placeholder="Username" autocomplete="username"><input class="inp" id="ap" type="password" placeholder="Password" autocomplete="${isLogin?'current-password':'new-password'}">${msg?`<div style="color:#f66;font-size:9px">${msg}</div>`:''}<div class="row"><button class="go" id="asub" style="padding:10px 24px;font-size:11px">${isLogin?'Log In':'Create Account'}</button></div><div class="row" style="margin-top:4px"><button id="atog" style="border-color:#59f;font-size:9px;min-height:34px;padding:6px 10px">${isLogin?'Need an account? Sign Up':'Have an account? Log In'}</button><button id="abk" style="border-color:#777;font-size:9px;min-height:34px;padding:6px 10px">Back</button></div></div>`;
   q('atog').onclick=()=>authScreen(isLogin?'signup':'login');q('abk').onclick=()=>title();
   q('asub').onclick=()=>{
     const u=q('au').value.trim().toLowerCase(),p=q('ap').value;
+    if(u===ADMIN_USER)return authScreen(mode,'Admin account must use the Admin Account button on top.');
     if(u.length<3)return authScreen(mode,'Username must be at least 3 characters.');if(p.length<4)return authScreen(mode,'Password must be at least 4 characters.');
     const users=getUsers(),hp=simpleHash(p);
-    if(isLogin){if(!users[u])return authScreen('login','Account not found.');if(users[u]!==hp)return authScreen('login','Incorrect password.');currentUser=u;loadAccountSave(u);menu()}
-    else{if(users[u])return authScreen('signup','Username already taken.');users[u]=hp;saveUsers(users);currentUser=u;S=defaultSave();best=0;sv();menu()}
+    if(isLogin){if(!users[u])return authScreen('login','Account not found.');if(users[u]!==hp)return authScreen('login','Incorrect password.');currentUser=u;isAdmin=false;loadAccountSave(u);syncAdminTopButton();menu()}
+    else{if(users[u])return authScreen('signup','Username already taken.');users[u]=hp;saveUsers(users);currentUser=u;isAdmin=false;S=defaultSave();best=0;sv();syncAdminTopButton();menu()}
   };
 }
 
@@ -611,7 +680,7 @@ function titanLockModal(){
 
 function menu(sc){
   if(!currentUser)return authScreen('login');
-  state='menu';ov.className='title';
+  state='menu';ov.className='title';syncAdminTopButton();
   if(sc==='titan_lock')return titanLockModal();
   if(sc==='shop'){
     const p=PARTNERS[sel],types=getPartnerTypes(p.id),offTypeKeys=Object.keys(MV).filter(k=>isOffTypeTM(k,p)),learned=pTMs(sel);
@@ -726,7 +795,8 @@ function menu(sc){
   <div class="row" style="align-items:center">
     <span class="pill" style="width:auto;display:inline-flex;--c:#a6f">🪙 ${S.coins.toLocaleString()}</span>
     <span class="pill" style="width:auto;display:inline-flex;--c:#e879f9">${evCrystalIcon(14)} ${S.evGems||0}</span>
-    <span class="pill" style="width:auto;display:inline-flex;--c:#5df">👤 ${currentUser}</span>
+    <span class="pill" style="width:auto;display:inline-flex;--c:${isAdmin?'#ffcb3d':'#5df'}">${isAdmin?'👑':'👤'} ${currentUser}</span>
+    ${isAdmin?`<button id="adm_hub" style="min-width:0;min-height:36px;padding:6px 12px;border-color:#ffcb3d;color:#ffcb3d;font-size:9px">Admin</button>`:''}
     <button id="lo" style="min-width:0;min-height:36px;padding:6px 12px;border-color:#f66;font-size:9px">Log Out</button>
   </div>
   <div class="hubg">
@@ -750,7 +820,8 @@ function menu(sc){
       ${pl('lb','#3df','🏆','Best time',fmt(best))}
     </div>
   </div>`;
-  q('lo').onclick=()=>{sv();currentUser=null;activeRoomId=null;authScreen('login')};
+  if(q('adm_hub'))q('adm_hub').onclick=()=>openAdminPanel();
+  q('lo').onclick=()=>{sv();currentUser=null;isAdmin=false;activeRoomId=null;syncAdminTopButton();authScreen('login')};
   q('cl').onclick=()=>{dexTab='base';cg=p.g;menu('dex')};q('ug').onclick=()=>menu('up');q('shbtn').onclick=()=>menu('shop');
   q('gc').onclick=()=>{gmsg='';gGen=p.g;menu('gacha')};q('psbtn').onclick=()=>menu('pass');q('frbtn').onclick=()=>menu('friends');
   q('pl').onclick=()=>start(sel,false);
@@ -814,7 +885,7 @@ function start(i,gauntlet=false){
   const rm=regionDiffMul(selReg),rewMul=regionRewardMul(selReg),items=pEq(i).slice(0,maxItemSlots(i));
   G={t:0,combatTime:0,x:0,y:0,hp:mh,max:mh,sp:150*(1+.05*u.sp+iv.spe*.003+ev.spe*.001)*(items.includes('choice_scarf')?1.35:1),mg:65*(items.includes('smooth_rock')?1.2:1),xp:0,need:5,lv:1,kills:0,dmgDealt:0,rerolls:2,passives:{},mv,cd:{},en:[],sh:[],gm:[],ch:[],ct:5,rifts:[],nextRift:180,riftAlert:null,inRift:0,riftReturn:null,riftArena:null,riftBossAlive:0,fx:[],st:0,hit:0,ang:0,boss:0,dm:(1+.1*u.dm)*dmgMul*(items.includes('choice_band')?1.4:1)*(items.includes('life_orb')?1.3:1),ls:p.f===2,items,sashCd:0,balloonReady:1,moving:0,reg:selReg,rm,rewMul,judge:0,arceus:null,arena:null,abt:0,gauntlet,prepTime:gauntlet?360:0,wave:1,pendingChestLevelUp:0,autoGoal:{type:null,x:0,y:0,ttl:0}};
   if(gauntlet||!isAutoUnlockedForRegion(selReg))auto=false;
-  syncAutoButton();for(let k=0;k<4;k++)spawnChest(120,380);ov.className='h';state='play';
+  syncAutoButton();syncAdminTopButton();for(let k=0;k<4;k++)spawnChest(120,380);ov.className='h';state='play';
 }
 
 function spawnJudgementBoss(){const a=Math.random()*6.283,r=Math.max(120,G.arena.r-60),fid=BOSSES[(Math.random()*BOSSES.length)|0],hp=(300+G.t*0.8)*G.rm;G.en.push({x:G.arena.x+Math.cos(a)*r,y:G.arena.y+Math.sin(a)*r,hp,mh:hp,r:26,s:62,id:fid,b:1,f:0,hc:0})}
