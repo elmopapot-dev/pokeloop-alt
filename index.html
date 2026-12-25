@@ -59,6 +59,10 @@ input.inp:focus{border-color:var(--ac)}
 .close-x{position:absolute;top:12px;right:12px;min-width:38px;min-height:38px;padding:0;border-radius:999px;border-color:#f66;background:#260d14;color:#ffd6d6;font-size:14px;box-shadow:none}
 .prog-wrap{width:100%;height:20px;background:#111626;border:2px solid #e879f9;border-radius:999px;overflow:hidden;position:relative}
 .prog-fill{height:100%;background:linear-gradient(90deg,#a855f7,#f0abfc);transition:width .25s ease}
+.loot-box{width:100%;background:#13182d;border:2px solid #ffcb3d;border-radius:14px;padding:14px;text-align:left;font-family:system-ui,sans-serif;box-sizing:border-box}
+.loot-head{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.loot-ic{font-size:32px;width:54px;height:54px;border-radius:12px;display:grid;place-items:center;background:#0007;border:2px solid #ffcb3d66;flex:none}
+.loot-desc{font-size:13px;color:#e2e8f0;line-height:1.45}
 .card{display:flex;gap:14px;align-items:center;text-align:left;border-radius:12px;min-width:0;width:100%;font-family:system-ui,sans-serif;font-size:13px;padding:12px;border-color:#59f}
 .card.gold{border-color:#ffcb3d;background:#2a2410}
 .card.shiny{border-color:#5ff;background:#0e2630}
@@ -171,7 +175,7 @@ const ITEM_KEYS=Object.keys(ITEMS).filter(k=>!ITEMS[k].cap);
 const RAR=['Common','Uncommon','Rare','Epic','Legendary','Mega','Shiny','Demonic'];
 const RC=['#bbb','#5d5','#5af','#c6f','#fb3','#f6a','#5ff','#e33'];
 
-// --- MOVES (Type-Specific + Universal Upgrades + Off-Type TMs) ---
+// --- MOVES ---
 const MV={
   shot:{n:'Ember',d:'Fireball at nearest foe/chest',t:'fire',kind:'shot',ic:'🔥',cost:160},
   orbit:{n:'Razor Leaf',d:'Leaves circle you',t:'grass',kind:'orbit',ic:'🍃',cost:160},
@@ -346,15 +350,100 @@ function toggleLearnTM(k){
   const learned=pTMs(sel),idx=learned.indexOf(k);if(idx>=0)learned.splice(idx,1);else learned.push(k);sv();
 }
 
+// --- ITEM LOOT CHOICE & SWAP QUEUE ---
+let lootQueue=[];
+function queueItemDrop(k,src='LOOT'){
+  if(!G||G.gauntlet||!ITEMS[k])return;
+  lootQueue.push({k,src,step:'decide'});
+  if(state==='play')openLootModal();
+}
 function grantRandomItem(src='LOOT'){
   if(G&&G.gauntlet)return null;
-  const k=ITEM_KEYS[(Math.random()*ITEM_KEYS.length)|0],it=ITEMS[k];
-  if(!S.itemsBag)S.itemsBag=[];if(!S.itemsBag.includes(k))S.itemsBag.push(k);
-  const eq=pEq(sel);
-  if(eq.length<maxItemSlots(sel)&&!eq.includes(k)){eq.push(k);if(G&&G.items&&!G.items.includes(k))G.items.push(k)}
-  sv();
-  if(G){G.fx.push({x:G.x,y:G.y-42,t:1.6,s:`${it.ic} ${it.n}!`,col:'#ffcb3d'});G.riftAlert={text:`${src}: GOT ${it.n.toUpperCase()}!`,timer:3.5,x:G.x,y:G.y}}
+  const k=ITEM_KEYS[(Math.random()*ITEM_KEYS.length)|0];
+  queueItemDrop(k,src);
   return k;
+}
+function syncActiveItemsFromEq(){
+  if(!G)return;
+  const slots=maxItemSlots(sel);
+  const eq=pEq(sel).slice(0,slots);
+  pEq(sel).splice(0,pEq(sel).length,...eq);
+  G.items=eq.slice();
+}
+function finishLootStep(){
+  lootQueue.shift();
+  if(lootQueue.length){openLootModal();return}
+  ov.className='h';state='play';
+}
+function openLootModal(){
+  if(!lootQueue.length){ov.className='h';state='play';return}
+  const entry=lootQueue[0],it=ITEMS[entry.k],eq=pEq(sel),slots=maxItemSlots(sel);
+  state='loot';ov.className='';
+  if(entry.step==='swap'){
+    ov.innerHTML=`<div class="panel" style="max-width:560px">
+      <h1>Item Slots Full (${eq.length}/${slots})</h1>
+      <div style="font-size:9px;color:#bcd">You didn't upgrade to 2 or 3 items yet. Choose which item to keep:</div>
+      <div class="loot-box" style="border-color:#5ff">
+        <div class="loot-head"><div class="loot-ic">${it.ic}</div><div><div style="color:#ffcb3d;font-size:12px">${it.n} <span class="tm-tag">NEW</span></div><small style="color:#9ab">${it.cat} · ${entry.src}</small></div></div>
+        <div class="loot-desc">${it.d}</div>
+      </div>
+      <div style="width:100%;text-align:left;font-size:9px;color:#5ff">Equipped Items:</div>`+
+      eq.map((ek,idx)=>{
+        const eIt=ITEMS[ek];
+        return `<div class="loot-box" style="border-color:#456">
+          <div class="loot-head"><div class="loot-ic">${eIt.ic}</div><div><div style="color:#5ff;font-size:11px">${eIt.n} <span class="tm-tag">EQUIPPED</span></div><small style="color:#9ab">${eIt.cat}</small></div></div>
+          <div class="loot-desc">${eIt.d}</div>
+          <div class="row" style="justify-content:flex-start;margin-top:8px">
+            <button data-swap-idx="${idx}" style="border-color:#ffcb3d">Swap: Get ${it.n}</button>
+          </div>
+        </div>`;
+      }).join('')+`
+      <button id="keep_eq" style="border-color:#5f8">Keep Equipped Item(s) & Leave ${it.n}</button>
+    </div>`;
+    ov.querySelectorAll('[data-swap-idx]').forEach(b=>{
+      b.onclick=()=>{
+        const idx=+b.dataset.swapIdx;
+        eq[idx]=entry.k;
+        if(!S.itemsBag.includes(entry.k))S.itemsBag.push(entry.k);
+        syncActiveItemsFromEq();sv();
+        G.fx.push({x:G.x,y:G.y-42,t:1.4,s:`${it.ic} EQUIPPED ${it.n}!`,col:'#ffcb3d'});
+        finishLootStep();
+      };
+    });
+    q('keep_eq').onclick=()=>{
+      G.fx.push({x:G.x,y:G.y-42,t:1.1,s:`LEFT ${it.n}`,col:'#9ab'});
+      finishLootStep();
+    };
+    return;
+  }
+  ov.innerHTML=`<div class="panel" style="max-width:500px">
+    <h1>${entry.src}</h1>
+    <div style="font-size:9px;color:#bcd">Held Slots: ${eq.length}/${slots} (Charm Cap: ${bagCapBonus()})</div>
+    <div class="loot-box">
+      <div class="loot-head"><div class="loot-ic">${it.ic}</div><div><div style="color:#ffcb3d;font-size:13px">${it.n}</div><small style="color:#9ab">${it.cat}</small></div></div>
+      <div class="loot-desc">${it.d}</div>
+    </div>
+    <div class="row">
+      <button id="loot_keep" style="border-color:#5f8">Keep Item</button>
+      <button id="loot_leave" style="border-color:#f66">Leave Item</button>
+    </div>
+  </div>`;
+  q('loot_keep').onclick=()=>{
+    if(!S.itemsBag.includes(entry.k))S.itemsBag.push(entry.k);
+    if(eq.length<slots){
+      if(!eq.includes(entry.k))eq.push(entry.k);
+      syncActiveItemsFromEq();sv();
+      G.fx.push({x:G.x,y:G.y-42,t:1.4,s:`${it.ic} KEPT ${it.n}!`,col:'#5f8'});
+      finishLootStep();
+    }else{
+      entry.step='swap';
+      openLootModal();
+    }
+  };
+  q('loot_leave').onclick=()=>{
+    G.fx.push({x:G.x,y:G.y-42,t:1.1,s:`LEFT ${it.n}`,col:'#9ab'});
+    finishLootStep();
+  };
 }
 
 function isAutoUnlockedForRegion(reg){return !!(S.autoUnlockedByReg&&S.autoUnlockedByReg[reg])}
@@ -446,12 +535,12 @@ q('pz').onclick=()=>dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
 addEventListener('keydown',e=>{
   keys[e.key.toLowerCase()]=1;
   if(state==='lv'&&'123'.includes(e.key))pick(+e.key-1);
-  if(e.key==='Escape'&&state==='play'){state='pause';ov.className='';ov.innerHTML='<h1>Paused</h1><div class="row"><button id="c1">Resume</button><button id="c2">Menu</button></div>';q('c1').onclick=()=>{ov.className='h';state='play'};q('c2').onclick=()=>menu()}
+  if(state==='escape'||(e.key==='Escape'&&state==='play')){state='pause';ov.className='';ov.innerHTML='<h1>Paused</h1><div class="row"><button id="c1">Resume</button><button id="c2">Menu</button></div>';q('c1').onclick=()=>{ov.className='h';state='play'};q('c2').onclick=()=>menu()}
 });
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
 C.addEventListener('pointerdown',e=>{joy={x:e.clientX,y:e.clientY,dx:0,dy:0}});
 C.addEventListener('pointermove',e=>{if(joy){joy.dx=e.clientX-joy.x;joy.dy=e.clientY-joy.y}});
-addEventListener('pointerup',()=>joy=null);
+C.addEventListener('pointerup',()=>joy=null);
 
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const countOwn=f=>PARTNERS.filter((p,i)=>p.f===f&&S.own[i]).length;
@@ -712,6 +801,7 @@ function openCombineModal(){
 function spawnTitan(){const fid=GAUNTLET_BOSSES[(G.wave-1)%GAUNTLET_BOSSES.length],hp=1500*G.wave*G.rm;G.en.push({x:G.x+300,y:G.y,hp,mh:hp,r:40,s:60+G.wave*2,id:fid,b:1,titan:1,f:0,hc:0})}
 
 function start(i,gauntlet=false){
+  lootQueue=[];
   partner=PARTNERS[i];fetchPartnerTypes(partner.id);
   const p=partner,u=pUp(i),iv=pIV(i),ev=pEV(i),mast=pMas(i).lv;
   const mh=100+20*u.hp+iv.hp+Math.floor(ev.hp/4)+(p.f?40:0);
@@ -834,6 +924,7 @@ function update(dt){
   const ux=pUp(sel).xp,xpMul=hasItem('lucky_egg')?1.3:1;
   for(const g of G.gm){const dx=G.x-g.x,dy=G.y-g.y,d=Math.hypot(dx,dy)||1;if(g.evGem){const spd=Math.max(G.sp*1.15,260);g.x+=dx/d*spd*dt;g.y+=dy/d*spd*dt;if(d<18){S.evGems=(S.evGems||0)+1;sv();G.fx.push({x:G.x,y:G.y-30,t:1.4,s:'+1 EV GEM!',col:'#e879f9'});sfx(880,.14,'triangle');g.v=0}}else{if(d<G.mg){g.x+=dx/d*320*dt;g.y+=dy/d*320*dt}if(d<14){G.xp+=g.v*(1+.1*ux)*xpMul;if(hasItem('soul_dew'))S.coins+=1;g.v=0}}}
   G.gm=G.gm.filter(g=>g.v);G.fx.forEach(f=>f.t-=dt);G.fx=G.fx.filter(f=>f.t>0);
+  if(lootQueue.length&&state==='play'){openLootModal();return}
   if(G.xp>=G.need){G.xp-=G.need;G.lv++;G.need=Math.round(G.need*1.35+3);lvlUp()}
   if(G.hp<=0){if(hasItem('focus_sash')&&G.sashCd<=0){G.hp=1;G.sashCd=60;G.hit=1.2;G.fx.push({x:G.x,y:G.y-28,t:1.2,s:'FOCUS SASH!',col:'#ffcb3d'})}else if(G.inRift)exitRift(false);else dead()}
 }
