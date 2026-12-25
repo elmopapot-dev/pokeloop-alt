@@ -115,6 +115,7 @@ input.inp:focus{border-color:var(--ac)}
 const C=document.getElementById('c'),X=C.getContext('2d'),ov=document.getElementById('ov'),ab=document.getElementById('ab'),mb=document.getElementById('mb'),hud=document.getElementById('hud'),adminTopBtn=document.getElementById('adminTopBtn');
 const q=id=>document.getElementById(id);
 const BIG_CHEST_HOLD=2.6;
+function simpleHash(str){let h=0;for(let i=0;i<str.length;i++){h=((h<<5)-h)+str.charCodeAt(i);h|=0}return 'h_'+h}
 const ADMIN_USER='admin';
 const ADMIN_PASS_HASH=simpleHash('arceus');
 let W,H,Z=1;const PX=2;
@@ -469,7 +470,6 @@ function regionProgress(reg){
 }
 function buyPartnerUp(i,k){const u=pUp(i),maxLv=k==='slots'?4:10,c=(k==='slots'?120:40)*(u[k]+1);if(u[k]>=maxLv||S.coins<c)return false;S.coins-=c;u[k]++;sv();return true}
 function trainEV(i,stat){const ev=pEV(i),tot=ev.hp+ev.atk+ev.spe;if((S.evGems||0)<1||tot+4>510||ev[stat]+4>252)return false;S.evGems-=1;ev[stat]+=4;sv();return true}
-function simpleHash(str){let h=0;for(let i=0;i<str.length;i++){h=((h<<5)-h)+str.charCodeAt(i);h|=0}return 'h_'+h}
 function getUsers(){try{return JSON.parse(localStorage.getItem('pokeloop_users')||'{}')}catch(e){return{}}}
 function saveUsers(u){try{localStorage.setItem('pokeloop_users',JSON.stringify(u))}catch(e){}}
 
@@ -796,7 +796,6 @@ function menu(sc){
     <span class="pill" style="width:auto;display:inline-flex;--c:#a6f">🪙 ${S.coins.toLocaleString()}</span>
     <span class="pill" style="width:auto;display:inline-flex;--c:#e879f9">${evCrystalIcon(14)} ${S.evGems||0}</span>
     <span class="pill" style="width:auto;display:inline-flex;--c:${isAdmin?'#ffcb3d':'#5df'}">${isAdmin?'👑':'👤'} ${currentUser}</span>
-    ${isAdmin?`<button id="adm_hub" style="min-width:0;min-height:36px;padding:6px 12px;border-color:#ffcb3d;color:#ffcb3d;font-size:9px">Admin</button>`:''}
     <button id="lo" style="min-width:0;min-height:36px;padding:6px 12px;border-color:#f66;font-size:9px">Log Out</button>
   </div>
   <div class="hubg">
@@ -820,7 +819,6 @@ function menu(sc){
       ${pl('lb','#3df','🏆','Best time',fmt(best))}
     </div>
   </div>`;
-  if(q('adm_hub'))q('adm_hub').onclick=()=>openAdminPanel();
   q('lo').onclick=()=>{sv();currentUser=null;isAdmin=false;activeRoomId=null;syncAdminTopButton();authScreen('login')};
   q('cl').onclick=()=>{dexTab='base';cg=p.g;menu('dex')};q('ug').onclick=()=>menu('up');q('shbtn').onclick=()=>menu('shop');
   q('gc').onclick=()=>{gmsg='';gGen=p.g;menu('gacha')};q('psbtn').onclick=()=>menu('pass');q('frbtn').onclick=()=>menu('friends');
