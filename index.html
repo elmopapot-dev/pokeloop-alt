@@ -520,7 +520,7 @@ let activeRoomId=null;
 
 function sendFriendRequest(targetUser){
   if(!targetUser||targetUser===currentUser||targetUser===ADMIN_USER)return 'Invalid username.';const users=getUsers();if(!users[targetUser])return 'Trainer not found.';
-  const soc=getSocial();if(ensureArr(soc.friends,currentUser).includes(targetUser))return 'Already friends!';if(ensureArr(soc.requests,targetUser).includes(targetUser))return 'Request already sent.';
+  const soc=getSocial();if(ensureArr(soc.friends,currentUser).includes(targetUser))return 'Already friends!';if(ensureArr(soc.requests,targetUser).includes(currentUser))return 'Request already sent.';
   soc.requests[targetUser].push(currentUser);saveSocial(soc);return `Friend request sent to ${targetUser}!`;
 }
 function acceptFriendRequest(fromUser){
